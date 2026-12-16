@@ -2,6 +2,12 @@
 
 [Dashboard](Dashboard.md) · Güncel davranış için [Ürün](Product.md) ve [Mimari](Architecture.md)
 
+## Görsel okuma hızı ve WebP · 2026-12-17
+
+Fotoğraf, animasyon ve video hazırlığı farklı süreler alır. Tek bir uzun video işlemi, saniyede tamamlanan dosya sayısını geçici olarak düşürebilir. Görsel analizde eşzamanlılık sınırını azaltmadan önce yavaşlamayı iki ölçümde doğruluyoruz. Okuma hatasında hemen geri çekiliyoruz. Donanım ve güç sınırları, SHA-256 aşaması, görsel çözünürlüğü ve süre toleransı korunuyor.
+
+Sabit WebP fotoğraf gibi değerlendirilir. Hareketli WebP için Image I/O’nun verdiği kare sürelerini kullanıyoruz. GIF ile aynı beş zaman noktasını koruyoruz. Bir kare birden çok zaman noktasını kapsadığında izini tekrar kullanıyoruz. Önceki tek karelik WebP kayıtlarının animasyonları gizlememesi için yalnız WebP görsel anahtarını `visual-webp-v2` yaptık. Eski SHA-256 ve diğer biçimlerin geçerli görsel kayıtları kullanılabilir.
+
 ## Klasör keşfinde dosya yolları · 2026-12-17
 
 SMB ölçümünde her dosya için `standardizedFileURL` çağırmak keşif süresinin çoğunu aldı. Dizin gezicisi zaten standartlaştırılan kökün altındaki girdileri verir. Kök aynı biçimdeyse doğrudan mutlak URL kullanılır. Böylece yeni, silinen ve değişen dosyalar için dizini yeniden okuma davranışı korunur.

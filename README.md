@@ -30,8 +30,8 @@ Bir fotoğrafın orijinali Mac’te, mesajlaşma için küçültülmüş sürüm
 | Sonuç | Ne karşılaştırılır? | Otomatik işaretleme neyi korur? |
 | --- | --- | --- |
 | **Birebir kopya** | Fotoğraf ve videoda dosya boyutu ve SHA-256 özeti. Dosyaların adları farklı olabilir. | Değiştirilme tarihi en yeni olan kopyayı. |
-| **Benzer fotoğraf** | Görüntünün yapısı ve renkleri. Aynı karenin farklı çözünürlük ve biçimdeki sürümleri de eşleşebilir. | Önce piksel sayısı en yüksek kopyayı. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme tarihi değerlendirilir. |
-| **Benzer GIF / video** | Süre ve beş örnek kare. Bir hareketli GIF ile MP4 de eşleşebilir. Ses ve diğer kareler farklı olabilir. | Bu grupları elle incelemeye bırakır. |
+| **Benzer fotoğraf** | Sabit WebP dahil fotoğrafların yapısı ve renkleri. Aynı karenin farklı çözünürlük ve biçimdeki sürümleri de eşleşebilir. | Önce piksel sayısı en yüksek kopyayı. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme tarihi değerlendirilir. |
+| **Benzer hareketli medya** | Süre ve beş örnek kare. Hareketli WebP, GIF ve MP4 birbiriyle eşleşebilir. Ses ve diğer kareler farklı olabilir. | Bu grupları elle incelemeye bırakır. |
 
 **Medya Benzerliği** kaydırıcısı `%10–%100` aralığında çalışır ve `%90` ile açılır. `%100` yalnızca birebir grupları gösterir. Eşiği düşürdükçe birbirine daha az benzeyen fotoğraflar da sonuçlara girebilir. İlk görsel karşılaştırmadan sonra eşik değişince gruplar bellekteki izlerden yeniden kurulur ve önceki işaretler temizlenir.
 
@@ -43,7 +43,7 @@ Her taramada klasörler tekrar listelenir. VoidSweep tamamlanan SHA-256 özetler
 
 1. **Klasör Ekle** ile bir veya birden çok kaynak seç, ardından **Tara**. Ayrı klasörlerdeki kopyalar aynı grupta buluşabilir.
 2. Bir satırı seçerek teknik bilgileri aç. Gömülü veriler varsa fotoğrafta çekim tarihi ve kamera, videoda süre, kare hızı ve kodek de görünür. <kbd>Space</kbd> Quick Look’u açar. <kbd>Shift</kbd> aralık seçer, <kbd>⌘</kbd> tek tek satır ekler.
-3. **Otomatik İşaretle** birebir ve benzer fotoğraf gruplarında birer kopya bırakır. Benzer GIF ve video gruplarını Quick Look ile inceleyip elle işaretle. Bir grubun kararını **Bu Kopyayı Koru** ile değiştirebilirsin. Dosya taşıma ancak **İşaretlileri Taşı** penceresinde **Taşı** dediğinde başlar.
+3. **Otomatik İşaretle** birebir ve benzer fotoğraf gruplarında birer kopya bırakır. Benzer hareketli medya gruplarını Quick Look ile inceleyip elle işaretle. Bir grubun kararını **Bu Kopyayı Koru** ile değiştirebilirsin. Dosya taşıma ancak **İşaretlileri Taşı** penceresinde **Taşı** dediğinde başlar.
 
 ## NAS ve geri alma
 

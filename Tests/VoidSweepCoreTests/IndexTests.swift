@@ -120,3 +120,22 @@ import Testing
     #expect(report.groups.allSatisfy { $0.files.count == 4 })
     #expect(report.groups.first?.files.map(\.name) == ["item-0.jpg", "item-20.jpg", "item-40.jpg", "item-60.jpg"])
 }
+
+@Test func visualBudgetConfirmsSlowdownsButRespondsImmediatelyToReadErrors() {
+    var budget = ReadBudget(limit: 4, workload: .visual)
+    for _ in 0..<6 { budget.adjust(rate: 12, failed: false) }
+    #expect(budget.width == 4)
+    budget.adjust(rate: 3, failed: false)
+    #expect(budget.width == 4)
+    budget.adjust(rate: 12, failed: false)
+    budget.adjust(rate: 3, failed: false)
+    #expect(budget.width == 4)
+    budget.adjust(rate: 4, failed: false)
+    #expect(budget.width == 2)
+    budget.adjust(rate: 5, failed: false)
+    #expect(budget.width == 3)
+    budget.adjust(rate: 1, failed: true)
+    #expect(budget.width == 1)
+    budget.adjust(rate: 0, failed: true)
+    #expect(budget.width == 1)
+}

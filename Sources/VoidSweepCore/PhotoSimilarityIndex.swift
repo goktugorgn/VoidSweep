@@ -32,7 +32,7 @@ public struct PhotoSimilarityIndex: Sendable {
         onProgress(Progress(completed: completed, total: total))
         var lastProgress = ContinuousClock.now
         let cache = report.cache
-        try await adaptiveReads(jobs) { job in
+        try await adaptiveReads(jobs, workload: .visual) { job in
             try await job.prepare(excluding: removed, cache: cache)
         } consume: { job, result in
             switch result {
@@ -169,7 +169,9 @@ private enum VisualJob: Sendable {
         for file in files where !removed.contains(file.id) {
             do {
                 try Task.checkCancellation()
-                let key = await cache?.key(for: file, purpose: "visual-v1")
+                // Older WebP entries contain only the primary image, even for animations.
+                let purpose = file.filenameFormat == "WEBP" ? "visual-webp-v2" : "visual-v1"
+                let key = await cache?.key(for: file, purpose: purpose)
                 if let cache, let key,
                    let fingerprint = await cache.read(MediaFingerprint.self, key: key), fingerprint.isValid {
                     guard try FileSnapshot(url: file.url) == file.snapshot else { throw FingerprintError.changed }

@@ -2,6 +2,27 @@
 
 [Dashboard](Dashboard.md) · [Tekrar etme adımları](Development.md)
 
+## 2026-12-17 · Görsel okuma ve WebP · 4de4b53 sonrası
+
+macOS 27.2.1 arm64, Swift 6.4.2 ve gerçek SMB paylaşımı. Ön ölçümde eski kod, aynı örnek içinden seçilen 160 dosyanın görsel hazırlığında 46,01 saniyenin 27,99 saniyesini tek okuyucu sınırında geçirdi. 32 MP4, 10 GIF, 10 WebP ve 108 diğer görsel işlendi. Paralel işler arasında en fazla süreyi MP4 işlemleri aldı.
+
+Düzeltilmiş çekirdek Swift `-O` ile ayrı bir ölçüm aracında çalıştırıldı. Tarama süreçlerinin `/Volumes` altına yazması engellendi. Önceki 1.000 dosyanın yol ve boyut özeti doğrulandı. 787 diğer görsel, 33 WebP, 30 GIF ve 150 MP4 vardı. İki ayrı süreçten ilki boş bir yerel indeks kullandı, ikincisi aynı indeksi yeniden açtı. Sistem ve NAS önbellekleri temizlenmedi. İşlem sırası, ön ölçümler ve ağ koşulları süreleri etkileyebilir.
+
+| Aşama | Önceki ilk | Yeni ilk | Önceki tekrar | Yeni tekrar |
+| --- | ---: | ---: | ---: | ---: |
+| Keşif | 5,745 sn | 3,890 sn | 9,934 sn | 15,290 sn |
+| Birebir karşılaştırma | 0,586 sn | 0,150 sn | 0,050 sn | 0,060 sn |
+| Görsel analiz | 225,987 sn | 152,577 sn | 2,161 sn | 1,356 sn |
+| %90 gruplama | 7,31 ms | 3,87 ms | 8,76 ms | 9,35 ms |
+| Toplam | 232,326 sn | 156,622 sn | 12,153 sn | 16,715 sn |
+| Tepe bellek | 118 MiB | 108 MiB | 21 MiB | 21 MiB |
+
+İlk görsel analiz 73,41 saniye (%32,5) kısaldı. İkinci geçişte 18 özet ve 993 görsel izin tamamı kullanıldı. Bu kez klasör keşfi daha uzun sürdüğü için toplam tekrar süresi arttı. İki yeni geçişte de sorun sayısı sıfırdı.
+
+Yerel SQLite kayıtlarının bütünlük değerleri denetlendi. Dosya kimlikleri üzerinden 18 SHA-256 özeti ve 993 görsel iz önceki sonuçla karşılaştırıldı. 780 diğer görüntü, 26 sabit WebP, 30 GIF ve 150 MP4 için tüm iz alanları ve 18 dosya özeti aynıydı. Yalnızca 7 hareketli WebP tek kareden beş kare ve süreye geçti. %100’de 7 çift, %90’da 7 birebir ve 9 benzer grupta 32 dosya bulundu. Grup üyelikleri ve skorların özetleri önceki iki geçişle eşleşti. Bu örnekte hareketli eşleşme çıkmadı. Eşleşme doğruluğu gerçek dosyalarda elle etiketlenmedi.
+
+50 sıralı Swift testi geçti. Sentetik örneklerde WebP, GIF ve MP4 çapraz eşleşmesi, tek kareli WebP, eski WebP kaydının geçersiz kılınması, tekrarlanan kare zamanları ve görsel okuma sınırları sınandı. Satır kapsamı çekirdekte %94,9 (1810/1907), SweepModel’de %86,9 (445/512). SwiftUI penceresi elle denenmedi. Yerel 0.4.0 build 6 release paketinin plist, arm64, çalıştırma izni, simge, lisans ve ad hoc imza doğrulamaları geçti.
+
 ## 2026-12-17 · NAS klasör keşfi · 0.4.0 build 6 · 03a3034 sonrası
 
 macOS 27.2.1 arm64, Swift 6.4.2, VoidSweepCore `-O`, gerçek SMB. Tanı amaçlı bir listelemede 8,408 saniyenin 8,185 saniyesi dosya yollarını standartlaştırmaya gitti. Aynı kök önekine sahip girdilerde dizin gezicisinin mutlak URL’si kullanıldı. İlk denemede tüm girdilere uygulanan kısayol, `/var` ile `/private/var` eşdeğerliğini bozdu. Bu deneme durduruldu ve aşağıdaki ölçümlere katılmadı. Düzeltmeden sonra 47 sıralı test geçti. Yeni test örtüşen kökleri, bağlantıları, özel karakterleri ve özel çöp klasörü sınırlarını kapsıyor. Satır kapsamı çekirdekte %94,8 (1781/1878), SweepModel’de %86,9 (445/512). SwiftUI elle denenmedi. 0.4.0 build 6 yerel release paketi yeniden derlendi. Plist, çalıştırma izni, arm64, simge, lisans ve ad hoc imza kontrolleri geçti.

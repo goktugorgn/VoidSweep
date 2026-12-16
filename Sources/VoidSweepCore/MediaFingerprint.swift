@@ -1,5 +1,6 @@
 import AVFoundation
 import ImageIO
+import UniformTypeIdentifiers
 
 /// Five time-aligned samples. A still never matches a moving sequence.
 struct MediaFingerprint: Codable, Sendable {
@@ -29,7 +30,7 @@ struct MediaFingerprint: Codable, Sendable {
 
     static func read(_ file: MediaFile) async throws -> Self {
         try Task.checkCancellation()
-        if file.kind == .photo && file.filenameFormat != "GIF" {
+        if file.kind == .photo && file.filenameFormat != "GIF" && file.filenameFormat != "WEBP" {
             let frame = try autoreleasepool { try PhotoFingerprint.read(file) }
             return Self(frames: [frame], duration: nil)
         }
@@ -38,37 +39,49 @@ struct MediaFingerprint: Codable, Sendable {
         if file.kind == .video {
             result = try await video(file)
         } else {
-            result = try autoreleasepool { try gif(file) }
+            result = try autoreleasepool { try animatedImage(file) }
         }
         guard try FileSnapshot(url: file.url) == file.snapshot else { throw FingerprintError.changed }
         return result
     }
 
-    private static func gif(_ file: MediaFile) throws -> Self {
+    private static func animatedImage(_ file: MediaFile) throws -> Self {
         let options = [kCGImageSourceShouldCache as String: false] as CFDictionary
         guard let source = file.photoSource(options: options) else { throw FingerprintError.unreadable }
         let count = CGImageSourceGetCount(source)
         guard count > 0 else { throw FingerprintError.unreadable }
         if count == 1 { return Self(frames: [try PhotoFingerprint.frame(source, index: 0)], duration: nil) }
 
+        let webP = CGImageSourceGetType(source) == UTType.webP.identifier as CFString
+        let dictionary = webP ? kCGImagePropertyWebPDictionary : kCGImagePropertyGIFDictionary
+        let unclamped = webP ? kCGImagePropertyWebPUnclampedDelayTime : kCGImagePropertyGIFUnclampedDelayTime
+        let delayKey = webP ? kCGImagePropertyWebPDelayTime : kCGImagePropertyGIFDelayTime
         var ends = [Double]()
         var total = 0.0
         for index in 0..<count {
             try Task.checkCancellation()
             let delay = autoreleasepool { () -> Double in
                 let properties = CGImageSourceCopyPropertiesAtIndex(source, index, options) as? [String: Any]
-                let gif = properties?[kCGImagePropertyGIFDictionary as String] as? [String: Any]
-                return gif?[kCGImagePropertyGIFUnclampedDelayTime as String] as? Double
-                    ?? gif?[kCGImagePropertyGIFDelayTime as String] as? Double ?? 0.1
+                let timing = properties?[dictionary as String] as? [String: Any]
+                return timing?[unclamped as String] as? Double
+                    ?? timing?[delayKey as String] as? Double ?? 0.1
             }
             total += delay.isFinite && delay > 0 ? delay : 0.1
             ends.append(total)
         }
         var index = 0
-        let samples = try positions.map { position in
+        var lastIndex: Int?
+        var samples: [PhotoFingerprint] = []
+        for position in positions {
             try Task.checkCancellation()
             while index + 1 < count && ends[index] <= position * total { index += 1 }
-            return try PhotoFingerprint.frame(source, index: index)
+            // A long frame can span several sample times. Keep all five scores.
+            if lastIndex == index, let previous = samples.last {
+                samples.append(previous)
+            } else {
+                samples.append(try PhotoFingerprint.frame(source, index: index))
+                lastIndex = index
+            }
         }
         return Self(frames: samples, duration: total)
     }

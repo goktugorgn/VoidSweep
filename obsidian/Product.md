@@ -2,18 +2,18 @@
 
 [Dashboard](Dashboard.md) · [Güncel durum](Status.md)
 
-VoidSweep, seçtiğin Mac ve bağlı ağ klasörlerinde birebir fotoğraf ve video kopyalarını ve görsel olarak benzer fotoğraf, GIF ve videoları inceler. Bir NAS klasörünü tek başına tarayabilir ya da birden çok kaynak ekleyip bunların birleşiminde eşleşme arayabilirsin. SMB/NFS bağlantısını macOS üzerinden kur.
+VoidSweep, seçtiğin Mac ve bağlı ağ klasörlerinde birebir fotoğraf ve video kopyalarını ve görsel olarak benzer fotoğraf, GIF, WebP ve videoları inceler. Bir NAS klasörünü tek başına tarayabilir ya da birden çok kaynak ekleyip bunların birleşiminde eşleşme arayabilirsin. SMB/NFS bağlantısını macOS üzerinden kur.
 
 ## Tara ve incele
 
 1. **Klasör Ekle** ile kaynakları ekle ve **Tara**. Tarama alt klasörleri kapsar. **Okuma Sorunları** erişilemeyen veya okunamayan öğeleri gösterir.
-2. **Medya Benzerliği** ayarı %10–%100 arasında çalışır ve uygulama açıldığında %90’dan başlar. %100 yalnızca aynı boyutta ve aynı SHA-256 özetiyle doğrulanan dosya kopyalarını gösterir. Daha düşük eşikler benzer fotoğraf, hareketli GIF ve video gruplarını da getirir.
+2. **Medya Benzerliği** ayarı %10–%100 arasında çalışır ve uygulama açıldığında %90’dan başlar. %100 yalnızca aynı boyutta ve aynı SHA-256 özetiyle doğrulanan dosya kopyalarını gösterir. Daha düşük eşikler benzer fotoğraf, hareketli GIF, WebP ve video gruplarını da getirir.
 3. Eşiği tarama sonrasında da değiştirebilirsin. İlk görsel karşılaştırma medya dosyalarının izlerini hazırlar. Sonraki ayarlamalar aynı oturumdaki izleri kullanır. **Birebir Sonuçlara Dön** görsel hazırlığı durdurup %100 sonuçlarını gösterir.
 4. Sağ panel dosyanın biçimini, boyutunu, çözünürlüğünü ve değiştirilme tarihini gösterir. Okunabilir gömülü veriler varsa fotoğrafta çekim tarihi ve kamera bilgisi, videoda süre, kare hızı ve kodek de görünür. `Space` veya çift tıklama Quick Look’u açar.
 
 Görsel skor, aynı görüntünün farklı çözünürlük ve biçimdeki sürümlerini karşılaştırmak için hesaplanan bir eşiktir. Düşük değer daha geniş bir aday kümesi verir. Her dosya en fazla bir sonuç grubunda görünür. Bir birebir kopya grubu görsel varyantlarla birleştiğinde üyeleri benzer grubun içinde gösterilir.
 
-Hareketli GIF ve videolarda süre ve beş örnek kare değerlendirilir. Tek kareli GIF fotoğraf sayılır. Farklı çözünürlüklerdeki veya farklı biçimlerdeki hareketli içerikler eşleşebilir. Ses, ara sahneler ve GIF tekrar sayısı değerlendirilmez. Kırpılmış ya da zamanlaması değişmiş videolar gözden kaçabilir. Görseli çözülemeyen dosyalar birebir sonuçlarda kalabilir.
+Hareketli GIF, WebP ve videolarda süre ve beş örnek kare değerlendirilir. Tek kareli GIF ve WebP fotoğraf sayılır. Farklı çözünürlüklerdeki veya farklı biçimlerdeki hareketli içerikler eşleşebilir. Ses, ara sahneler ve GIF tekrar sayısı değerlendirilmez. Kırpılmış ya da zamanlaması değişmiş videolar gözden kaçabilir. Görseli çözülemeyen dosyalar birebir sonuçlarda kalabilir.
 
 ## Yeniden başlatma ve yerel kayıtlar
 
@@ -25,7 +25,7 @@ Hareketli GIF ve videolarda süre ve beş örnek kare değerlendirilir. Tek kare
 Önizleme seçimi ve kaldırma işareti ayrı durumlardır. `Shift` aralık, `⌘` ayrı satırları seçer. **Seçileni İşaretle** seçili dosyaları taşıma adayı yapar ve her grupta en az bir kopyayı işaretsiz bırakır.
 
 - **Otomatik İşaretle** benzer fotoğraf grubunda piksel sayısını önceliklendirir. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme zamanı değerlendirilir. Kalite sırası dosyanın ölçülebilen teknik özelliklerine dayanır.
-- Benzer GIF ve video gruplarında otomatik işlem elle konmuş işaretleri değiştirmez. Önizlemeyi ve sesi kontrol ettikten sonra işaretlemeyi elle yap.
+- Benzer hareketli medya gruplarında otomatik işlem elle konmuş işaretleri değiştirmez. Önizlemeyi ve sesi kontrol ettikten sonra işaretlemeyi elle yap.
 - Birebir grupta en son değiştirilen dosya korunur. Tam eşitlikte sonuç sırasındaki ilk dosya kalır.
 - **Bu Kopyayı Koru** aynı gruptaki diğer dosyaları işaretler. **İşareti Kaldır** seçili işaretleri temizler. **İşaretlemeyi Geri Al** son otomatik işlemin önceki işaretlerini geri getirir.
 - Eşiği değiştirmek, kaynak listesini değiştirmek veya yeniden taramak mevcut işaretleri temizler. Satır seçimi ve işaretler oturum kapanınca kaybolur.

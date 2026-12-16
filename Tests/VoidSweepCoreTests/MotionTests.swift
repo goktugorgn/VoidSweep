@@ -85,3 +85,65 @@ private func writeGIF(_ url: URL, shades: [UInt8], delay: Double = 0.2) throws {
     #expect(visual.groups.first?.match == .exact)
     #expect(try index.results(from: report, threshold: 100).issueCount == 0)
 }
+
+@Test func webPSeparatesStillAndMotionAndReplacesLegacyPrimaryFrameCache() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let root = try fixture.directory("media")
+    func sample(_ name: String, _ ext: String, as filename: String) throws -> URL {
+        let source = try #require(Bundle.module.url(forResource: name, withExtension: ext))
+        let destination = root.appending(path: filename)
+        try FileManager.default.copyItem(at: source, to: destination)
+        return destination
+    }
+    let animation = try sample("Grays", "webp", as: "moving.WeBP")
+    let still = try sample("Still", "webp", as: "still.webp")
+    let video = try sample("Grays", "mp4", as: "clip.mp4")
+    let gif = root.appending(path: "moving.gif")
+    let single = root.appending(path: "single.gif")
+    try writeGIF(gif, shades: levels)
+    try writeGIF(single, shades: [30])
+    let scanner = ExactDuplicateScanner(cacheDirectory: fixture.root.appending(path: "cache"))
+    let exact = try await scanner.scan(roots: [root])
+    #expect(exact.mediaCount == 5)
+    #expect(exact.groups.isEmpty)
+
+    let file = MediaFile(url: animation, scanRoot: root, kind: .photo, snapshot: try FileSnapshot(url: animation))
+    let cache = try #require(exact.cache)
+    let legacyKey = await cache.key(for: file, purpose: "visual-v1")
+    let old = MediaFingerprint(frames: [try PhotoFingerprint.read(file)], duration: nil)
+    await cache.store(old, key: try #require(legacyKey))
+    let index = try await PhotoSimilarityIndex(report: exact)
+    #expect(index.reusedVisuals == 0)
+    let result = try index.results(from: exact, threshold: 90)
+    #expect(result.issueCount == 0)
+    #expect(result.groups.count == 2)
+    let motion = try #require(result.groups.first { $0.files.contains { $0.url == animation } })
+    guard case .motion = motion.match else { Issue.record("Expected animated WebP"); return }
+    #expect(Set(motion.files.map(\.url)) == [gif, video, animation])
+    let photo = try #require(result.groups.first { $0.files.contains { $0.url == still } })
+    guard case .similar = photo.match else { Issue.record("Expected still WebP"); return }
+    #expect(Set(photo.files.map(\.url)) == [still, single])
+    var review = ReviewMarks(groups: result.groups)
+    review.markAutomatically()
+    #expect(review.marked.isDisjoint(with: [gif, video, animation]))
+    let again = try await scanner.scan(roots: [root])
+    let loaded = try await PhotoSimilarityIndex(report: again)
+    #expect(loaded.reusedVisuals == 5)
+    #expect(try loaded.results(from: again, threshold: 100).groups.isEmpty)
+    #expect(try loaded.results(from: again, threshold: 90).groups.map(\.match) == result.groups.map(\.match))
+}
+
+@Test func shortAnimationPreservesRepeatedTimeSamples() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let url = fixture.root.appending(path: "two.gif")
+    try writeGIF(url, shades: [30, 230])
+    let file = MediaFile(url: url, scanRoot: fixture.root, kind: .photo, snapshot: try FileSnapshot(url: url))
+    let fingerprint = try await MediaFingerprint.read(file)
+    #expect(fingerprint.isValid)
+    #expect(fingerprint.frames.count == 5)
+    let scores = fingerprint.frames.map { $0.score(comparedTo: fingerprint.frames[0]) }
+    #expect(scores.prefix(2).allSatisfy { $0 == 99 })
+    #expect(scores.suffix(3).allSatisfy { $0 < 20 })
+}

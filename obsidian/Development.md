@@ -104,7 +104,8 @@ Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi
 - `Tests/VoidSweepCoreTests/Fixtures/Grays.mp4` bir saniyelik, 240 × 160 boyutlu sentetik H.264 test videosudur. Beş gri seviye 200’er ms sürer. `MotionTests.swift` aynı akışı 120 × 80 GIF olarak üretir. Yönetilen ortamda H.264 çözme engellenirse testleri macOS medya çözücülerine erişebilen bir ortamda çalıştır.
 - Aynı kaynakları iki kez tara ve ikinci sonuçta kullanılan özet ve iz sayılarını kontrol et. **Klasörleri Geri Getir** önceki yolları ve eşiği getirir. **Tara** öncesi erişim başlamamalı. **Klasörleri Unut** tercih kaydını kaldırmalı.
 - İki eşit MP4 ve görsel olarak eşleşen hareketli GIF ile %100 ve %90 gruplarını karşılaştır. **Otomatik İşaretle** benzer hareketli medya grubunda elle verilmiş kararları korumalı.
-- Algoritmanın ürettiği iz veya örnekleme biçimi değiştiğinde `PhotoSimilarityIndex.swift` içindeki `visual-v1` anahtarını yeni sürüme geçir.
+- `Grays.webp` 120 × 80 boyutlu, 200’er ms süren beş kayıpsız gri kareden oluşur. `Still.webp` yalnızca ilk gri tonu içerir. İki örnek de sentetiktir ve test paketine dahildir.
+- İzin veya örneklemenin anlamı değiştiğinde yalnız etkilenen biçimlerin indeks anahtarını değiştir. `PhotoSimilarityIndex.swift` WebP için `visual-webp-v2`, diğer biçimler için `visual-v1` kullanır.
 
 ## Taşıma ve geri alma denemesi
 
@@ -127,4 +128,4 @@ Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi
 2. Commit, macOS, protokol, bağlantı türü, örnek sayıları ve ölçümün uygulamada mı çekirdekte mi yapıldığını kaydet. İlk geçiş için çekirdek deneyinde ayrı, boş bir yerel indeks kullan. Uygulamada mevcut indeks kullanılıyorsa durumunu belirt. Kullanıcının indeksini ve geri alma geçmişini koru.
 3. %100’de keşif ve SHA-256 karşılaştırmasını ayrı ölç. Toplam medya boyutunu, eş boyutlu adayların sayısını ve boyutunu ayrı raporla. %90’a inince ilk görsel hazırlık süresini ve gruplama süresini ayır. Aynı oturumda eşiği tekrar değiştirmek yalnızca hazır izlerle gruplamayı ölçer.
 4. İkinci geçişte süreci yeniden başlat, aynı indeksi aç ve aynı kaynakları tekrar tara. İki geçişte de tepe bellek, süre, atlanan dosya, sorun, grup ve dosya sayılarını kaydet. Çekirdek ölçümünde yeniden kullanılan özet ve iz sayılarını ekle. İşletim sistemi önbelleğinin durumunu belirt.
-5. Değişmeyen örneklemde aynı eşiklerde grup üyeliklerini karşılaştır. Fark varsa dosya kimliğini ve çözme hatalarını incele. GIF ve MP4 çiftlerini elle değerlendir. [Doğrulama](Validation.md) sayfasında toplu sonuçları paylaş, kişisel yolları ve dosya adlarını yayımlama.
+5. Değişmeyen örneklemde aynı eşiklerde grup üyeliklerini karşılaştır. Fark varsa dosya kimliğini ve çözme hatalarını incele. GIF, WebP ve MP4 çiftlerini elle değerlendir. [Doğrulama](Validation.md) sayfasında toplu sonuçları paylaş, kişisel yolları ve dosya adlarını yayımlama.

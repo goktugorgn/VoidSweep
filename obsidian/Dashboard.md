@@ -1,15 +1,15 @@
 # VoidSweep Dashboard
 
-Mac’te ve bağlı ağ paylaşımlarında birebir kopyalar ile benzer fotoğraf, GIF ve videoları bul, incele ve geri alınabilir biçimde taşı.
+Mac’te ve bağlı ağ paylaşımlarında birebir kopyalar ile benzer fotoğraf, GIF, WebP ve videoları bul, incele ve geri alınabilir biçimde taşı.
 
 | Başlık | Güncel durum |
 | --- | --- |
 | Sürüm | **0.4.0**, build **6**. Yerel, ad hoc imzalı release paketi `dist/VoidSweep.app`. |
-| İnceleme | %10–%100 medya benzerliği, kalıcı yerel indeks ve son klasörleri geri getirme. Benzer GIF ve videolar elle incelenir. |
+| İnceleme | %10–%100 medya benzerliği, kalıcı yerel indeks ve son klasörleri geri getirme. Hareketli GIF, WebP ve videolardaki benzerlikler elle incelenir. |
 | Temizlik | Mac Çöp Sepeti, mevcut NAS çöp klasörü veya aynı paylaşımda ayırma klasörü. Özgün konuma geri alma. |
-| Son doğrulama | Klasör keşfi değişikliğiyle yerelde 47 test geçti. [main dalında GitHub Actions](https://github.com/goktugorgn/VoidSweep/actions?query=branch%3Amain) · [Ölçümler](Validation.md) |
-| [SMB ölçümü](Validation.md) | Aynı 1.000 dosyada ilk tarama 232,33 sn, tekrar taraması 12,15 sn. Tekrarda keşif %52,5 kısaldı. İki taramada da aynı sonuçlar ve sıfır sorun. |
-| Açık doğrulamalar | GIF/video kalibrasyonu, SwiftUI, NFS ve bağlantı kesintisi. |
+| Son doğrulama | Görsel okuma ve WebP değişiklikleriyle yerelde 50 test geçti. [main dalında GitHub Actions](https://github.com/goktugorgn/VoidSweep/actions?query=branch%3Amain) · [Ölçümler](Validation.md) |
+| [SMB ölçümü](Validation.md) | 1.000 dosyada ilk görsel analiz %32,5 kısalarak 152,58 sn sürdü. İlk tarama toplam 156,62 sn, tekrar 16,72 sn. İki taramada da sıfır sorun. |
+| Açık doğrulamalar | GIF/WebP/video kalibrasyonu, SwiftUI, NFS ve bağlantı kesintisi. |
 
 ## Proje hafızası
 

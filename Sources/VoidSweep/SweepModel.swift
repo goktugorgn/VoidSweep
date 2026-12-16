@@ -303,7 +303,7 @@ final class SweepModel {
             if case .motion = group.match { return true }
             return false
         }
-        status = manual ? "Benzer GIF ve video grupları elle incelemeye bırakıldı." : "Her grupta öncelikli kopya korundu."
+        status = manual ? "Benzer hareketli medya grupları elle incelemeye bırakıldı." : "Her grupta öncelikli kopya korundu."
     }
 
     func undoAutomaticMarks() {

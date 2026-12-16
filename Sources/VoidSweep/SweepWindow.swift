@@ -170,7 +170,7 @@ struct SweepWindow: View {
             .font(.caption.monospacedDigit())
             Text(model.similarityThreshold == 100
                  ? "Yalnızca birebir eşleşmeler"
-                 : "Fotoğraflar, hareketli GIF’ler ve videolar görsel olarak karşılaştırılır.")
+                 : "Fotoğraflar, hareketli GIF ve WebP dosyaları ile videolar görsel olarak karşılaştırılır.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -313,7 +313,7 @@ struct SweepWindow: View {
         let count = group.files.count.formatted()
         switch group.match {
         case .exact: return "Birebir · \(count) dosya · \(formattedBytes(group.byteCount)) / dosya"
-        case .motion(let score): return "Benzer GIF / video · \(count) dosya · En az \(percentage(score))"
+        case .motion(let score): return "Benzer hareketli medya · \(count) dosya · En az \(percentage(score))"
         case .similar(let score): return "Benzer fotoğraflar · \(count) dosya · Referansa en az \(percentage(score))"
         }
     }
@@ -392,7 +392,7 @@ struct SweepWindow: View {
             if !report.groups.isEmpty {
                 HStack(spacing: 10) {
                     Button("Otomatik İşaretle", systemImage: "wand.and.stars", action: model.markAutomatically)
-                        .help("Benzer fotoğraflarda kaliteyi, birebir gruplarda tarihi önceliklendirir. Benzer GIF ve videoları atlar.")
+                        .help("Benzer fotoğraflarda kaliteyi, birebir gruplarda tarihi önceliklendirir. Benzer hareketli medya gruplarını atlar.")
                         .disabled(model.isBusy)
                     if model.canUndoAutomaticMarks {
                         Button("İşaretlemeyi Geri Al", action: model.undoAutomaticMarks)
@@ -475,7 +475,7 @@ struct SweepWindow: View {
                 return count + group.files.filter { model.review.marked.contains($0.id) }.count
             } ?? 0
             if similarCount > 0 {
-                Text("\(similarCount.formatted()) dosya benzer gruplardan işaretlendi. GIF ve videolarda yalnızca beş kare karşılaştırılır. Ses ve diğer sahneler farklı olabilir. Korunacak dosyaları kontrol edin.")
+                Text("\(similarCount.formatted()) dosya benzer gruplardan işaretlendi. Hareketli GIF, WebP ve videolarda yalnızca beş kare karşılaştırılır. Ses ve diğer sahneler farklı olabilir. Korunacak dosyaları kontrol edin.")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }
