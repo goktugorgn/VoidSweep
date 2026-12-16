@@ -2,6 +2,45 @@
 
 [Dashboard](Dashboard.md) · [Tekrar etme adımları](Development.md)
 
+## 2026-12-17 · NAS klasör keşfi · 0.4.0 build 6 · 03a3034 sonrası
+
+macOS 27.2.1 arm64, Swift 6.4.2, VoidSweepCore `-O`, gerçek SMB. Tanı amaçlı bir listelemede 8,408 saniyenin 8,185 saniyesi dosya yollarını standartlaştırmaya gitti. Aynı kök önekine sahip girdilerde dizin gezicisinin mutlak URL’si kullanıldı. İlk denemede tüm girdilere uygulanan kısayol, `/var` ile `/private/var` eşdeğerliğini bozdu. Bu deneme durduruldu ve aşağıdaki ölçümlere katılmadı. Düzeltmeden sonra 47 sıralı test geçti. Yeni test örtüşen kökleri, bağlantıları, özel karakterleri ve özel çöp klasörü sınırlarını kapsıyor. Satır kapsamı çekirdekte %94,8 (1781/1878), SweepModel’de %86,9 (445/512). SwiftUI elle denenmedi. 0.4.0 build 6 yerel release paketi yeniden derlendi. Plist, çalıştırma izni, arm64, simge, lisans ve ad hoc imza kontrolleri geçti.
+
+Düzeltilmiş kodda önceki 820 görsel, 30 hareketli GIF ve 150 MP4’ün yol ve boyut listesinin SHA-256 özeti her iki geçişte doğrulandı. Tarama süreçlerinin `/Volumes` altına yazması engellendi. İlk süreç yeni ve boş bir yerel indeksle başladı, ikinci süreç aynı indeksi açtı. 18 SHA-256 adayı ve 993 görsel iz vardı. İkinci süreç bunların tamamını kullandı.
+
+| Aşama | Önceki ilk | Yeni ilk | Önceki tekrar | Yeni tekrar |
+| --- | ---: | ---: | ---: | ---: |
+| Keşif ve seçim | 17,149 sn | 5,745 sn | 20,930 sn | 9,934 sn |
+| Birebir karşılaştırma | 0,867 sn | 0,586 sn | 0,011 sn | 0,050 sn |
+| Görsel hazırlık | 241,366 sn | 225,987 sn | 0,091 sn | 2,161 sn |
+| %90 gruplama | 8,08 ms | 7,31 ms | 2,76 ms | 8,76 ms |
+| Toplam | 259,390 sn | 232,326 sn | 21,034 sn | 12,153 sn |
+| Tepe bellek | 115 MiB | 118 MiB | 20 MiB | 21 MiB |
+
+Keşif ilk geçişte %66,5 ve tekrarda %52,5 kısaldı. Toplam süre sırasıyla %10,4 ve %42,2 azaldı. Tekrarda görsel hazırlık 2,07 saniye uzadı. İndeksteki kayıtların yeniden kullanılması dosya kimliği denetimlerini kaldırmıyor. Sistem ve NAS önbellekleri boşaltılmadı. Ön ölçümler ve ağ koşulları süreleri etkileyebilir. Sonuçlar tek bir örneklem ve iki ayrı ölçüm çiftiyle sınırlı.
+
+Dört geçişte de %100 ve %90 için grup üyelikleri ve eşleşme skorlarının özetleri aynı kaldı. %100’de 7 çift, %90’da 7 birebir ve 9 benzer grupta 32 dosya vardı. 180 hareketli içerik işlendi, hareketli medya eşleşmesi ve okuma sorunu çıkmadı.
+
+## 2026-12-17 · 03a3034 · SMB üzerinde kalıcı indeks
+
+macOS 27.2.1 arm64, Swift 6.4.2, Swift `-O`, VoidSweepCore `524bae2`. İki ayrı süreçte aynı SMB paylaşımı tarandı. Ölçüm için derlenen geçici kopyada keşif klasör sırasıyla 820 diğer görsel, 30 GIF ve 150 MP4 ile sınırlandı. Tarama süreçlerinin `/Volumes` altına yazması engellendi. İlk süreç ayrı, boş bir yerel SQLite indeksi kullandı. İkincisi bu indeksi açtı. Sistem ve NAS önbellekleri boşaltılmadı.
+
+İkinci işlemde 1.000 dosyanın yol ve boyut listesinin özeti ilk işlemle eşleşti. Toplam medya 5.738.538.905 bayt, eş boyutlu 18 SHA-256 adayı 31.570.298 bayttı. Ağ üzerinden aktarılan bayt sayısı ölçülmedi.
+
+| Aşama | İlk tarama | İkinci tarama |
+| --- | ---: | ---: |
+| Keşif ve örnek seçimi | 17,149 sn | 20,930 sn |
+| Birebir karşılaştırma | 0,867 sn | 0,011 sn |
+| Görsel hazırlık | 241,366 sn | 0,091 sn |
+| %90 gruplama | 8,08 ms | 2,76 ms |
+| Toplam | 259,390 sn | 21,034 sn |
+| Tepe bellek | 115 MiB | 20 MiB |
+| İndeksten kullanılan özet / iz | 0 / 0 | 18 / 993 |
+
+İki geçişte de 813 tek kareli ve 180 hareketli iz tüm dosyaları temsil etti. 30 GIF ve 150 MP4 için beşer kare işlendi. Her iki taramada sorun sayısı sıfırdı. %100’de 7 çift, %90’da 7 birebir ve 9 benzer grupta toplam 32 dosya bulundu. İki eşikte de grup üyelikleri ve skorların özetleri geçişler arasında aynıydı. Bu örnekte hareketli medya eşleşmesi görülmedi. Eşleşmeler elle değerlendirilmedi.
+
+İkinci tarama %91,9 daha kısa sürdü. Sürenin %99,5’i klasör keşfine gitti. Bu tek ölçüm çifti bütün arşivin hızını veya önceki sürüme göre kazanımı göstermez. Önceki kod MP4 karelerini analiz etmiyordu.
+
 ## 2026-12-17 · 524bae2 · Kalıcı indeks ve hareketli medya · 0.4.0 build 6
 
 [Kaynak kodu](https://github.com/goktugorgn/VoidSweep/commit/524bae2c0e3c85ad38761e685d67d71a2525290a) için [VoidSweep tests](https://github.com/goktugorgn/VoidSweep/actions/runs/49909069286) ve [CodeQL](https://github.com/goktugorgn/VoidSweep/actions/runs/49909068371) başarıyla tamamlandı. GitHub’ın `xcode-27` çalıştırıcısında Swift testleri, kapsam raporu, release derlemesi, plist, çalıştırma izni, simge, lisans ve imza kontrolleri geçti.
@@ -107,7 +146,6 @@ Otomatik testler; çok kaynaklı birebir tarama, aynı boyutta farklı içerik, 
 
 ## Açık doğrulamalar
 
-- Kalıcı indeksle aynı küçük SMB örnekleminin ilk ve ikinci taraması. [Ölçüm adımları](Development.md#büyük-arşiv-ölçümü)
 - SwiftUI penceresinde kaynakları geri getirme, eşik değişimi ve işaretleme. 5.000 grup testi hazır grupların işaretlenmesini ölçer.
 - Gerçek fotoğraf, GIF ve video çiftlerinde eşik kalibrasyonu ve farklı kodeklerin denenmesi.
 - Gerçek NFS üzerinde tarama, taşıma ve geri alma. SMB ve NFS bağlantısının işlem sırasında kesilmesi ve aynı yola yeniden bağlanma.

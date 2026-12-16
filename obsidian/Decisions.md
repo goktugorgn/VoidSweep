@@ -2,6 +2,12 @@
 
 [Dashboard](Dashboard.md) · Güncel davranış için [Ürün](Product.md) ve [Mimari](Architecture.md)
 
+## Klasör keşfinde dosya yolları · 2026-12-17
+
+SMB ölçümünde her dosya için `standardizedFileURL` çağırmak keşif süresinin çoğunu aldı. Dizin gezicisi zaten standartlaştırılan kökün altındaki girdileri verir. Kök aynı biçimdeyse doğrudan mutlak URL kullanılır. Böylece yeni, silinen ve değişen dosyalar için dizini yeniden okuma davranışı korunur.
+
+Tüm girdilerde bu dönüşümü kaldırmak macOS’un `/private/var` ve `/var` biçimlerini farklı dosyalar gibi değerlendirmesine yol açtı. Kökün yazımı farklı olduğunda standartlaştırmayı koruyoruz. Özel çöp klasörü denetimi, örtüşen kökler ve işaretlerin dosya kimliği aynı yol kurallarını kullanır. Taşıma öncesi dosya denetimleri değişmedi.
+
 ## Yerel analiz indeksi ve hareketli medya · 2026-12-17
 
 Kullanıcı geniş donanım desteği, yarım kalan analizleri yeniden kullanma, uyarlanabilir paralellik ve GIF/video benzerliği istedi. Yapay zekâ bu aşamada kapsam dışında. Swift görev grupları, Accelerate, Image I/O ve AVFoundation ile cihaz üzerinde çalışıyoruz. Sabit bir Mac modeline veya bellek miktarına bağlı ayar yok.

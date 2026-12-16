@@ -7,8 +7,9 @@ Mac’te ve bağlı ağ paylaşımlarında birebir kopyalar ile benzer fotoğraf
 | Sürüm | **0.4.0**, build **6**. Yerel, ad hoc imzalı release paketi `dist/VoidSweep.app`. |
 | İnceleme | %10–%100 medya benzerliği, kalıcı yerel indeks ve son klasörleri geri getirme. Benzer GIF ve videolar elle incelenir. |
 | Temizlik | Mac Çöp Sepeti, mevcut NAS çöp klasörü veya aynı paylaşımda ayırma klasörü. Özgün konuma geri alma. |
-| Son doğrulama | `524bae2` için yerelde 46 test, [GitHub Actions testleri ve release denetimi](https://github.com/goktugorgn/VoidSweep/actions/runs/49909069286) ve [CodeQL](https://github.com/goktugorgn/VoidSweep/actions/runs/49909068371) geçti. [Ölçümler](Validation.md) |
-| Açık doğrulamalar | Yeni indeks ile gerçek NAS üzerinde tekrar tarama, GIF/video kalibrasyonu, NFS ve bağlantı kesintisi. |
+| Son doğrulama | Klasör keşfi değişikliğiyle yerelde 47 test geçti. [main dalında GitHub Actions](https://github.com/goktugorgn/VoidSweep/actions?query=branch%3Amain) · [Ölçümler](Validation.md) |
+| [SMB ölçümü](Validation.md) | Aynı 1.000 dosyada ilk tarama 232,33 sn, tekrar taraması 12,15 sn. Tekrarda keşif %52,5 kısaldı. İki taramada da aynı sonuçlar ve sıfır sorun. |
+| Açık doğrulamalar | GIF/video kalibrasyonu, SwiftUI, NFS ve bağlantı kesintisi. |
 
 ## Proje hafızası
 

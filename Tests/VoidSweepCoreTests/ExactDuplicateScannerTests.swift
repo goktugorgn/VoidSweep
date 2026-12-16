@@ -29,6 +29,32 @@ import Testing
     #expect(Set(group.files.map(\.url)) == Set([original, copy]))
 }
 
+@Test func discoveryKeepsAbsoluteIdentitiesAndExcludesOnlyTheRecycleSubtree() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let nested = try fixture.directory("Aile #1")
+    let recycle = try fixture.directory("Aile #1/Çöp")
+    _ = try fixture.directory("Aile #1/Çöp/alt")
+    _ = try fixture.directory("Aile #1/Çöp arşivi")
+    let first = try fixture.write("Aile #1/%20 gerçek.jpg", bytes: Data([1, 2]))
+    let second = try fixture.write("Aile #1/Çöp arşivi/kopya.jpg", bytes: Data([1, 2]))
+    try fixture.write("Aile #1/Çöp/alt/hidden.jpg", bytes: Data([1, 2]))
+    try FileManager.default.createSymbolicLink(
+        at: nested.appending(path: "link"), withDestinationURL: recycle
+    )
+
+    let report = try await ExactDuplicateScanner().scan(
+        roots: [nested.appending(path: ".."), nested, recycle],
+        excludingRecycleFolder: nested.appending(path: "Çöp arşivi/../Çöp")
+    )
+
+    #expect(report.issueCount == 0)
+    #expect(report.mediaCount == 2)
+    #expect(report.groups.count == 1)
+    #expect(Set(report.candidates.map(\.url)) == Set([first, second]))
+    #expect(report.candidates.allSatisfy { $0.url.baseURL == nil && $0.url == $0.url.standardizedFileURL })
+}
+
 @Test func reportsMissingFoldersWhileReturningMatchesFromAvailableFolders() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }

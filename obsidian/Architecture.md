@@ -47,6 +47,7 @@
 ## Dosya tarama akışı
 
 - Kullanıcının seçtiği klasörler, uygulamanın tarama sınırıdır. Arka plan taraması kökleri standartlaştırır, aynı URL’yi bir kere sayar ve klasörleri alt klasörleriyle dolaşır.
+- Standartlaştırılmış kök ile aynı yol önekini taşıyan girdiler için dizin gezicisinin mutlak URL’si kullanılır. Kökün farklı yazıldığı yollarda (örneğin `/var` ve `/private/var`) standartlaştırma korunur. Özel çöp klasörünün yol bileşenleri tarama başında bir kez hazırlanır. Dışlama karşılaştırması bileşen sınırlarını korur. Klasör listesi her taramada yeniden okunur.
 - Dosyanın uzantısını UTType ve bilinen kamera RAW uzantıları üzerinden değerlendirir. Normal, boş olmayan fotoğraf ve video dosyalarını aday kabul eder. Gizli girişler, paket içi dosyalar, Çöp Sepeti ve ayırma klasörleri ile tarama içinde karşılaşılan sembolik bağlantılar kapsam dışıdır. Ayarlanmış özel NAS çöp klasörü de atlanır. Tarama dosya içeriğine yazmaz.
 - Önce boyutları toplar. Aynı boyuttaki kümeleri CryptoKit SHA-256 ile, 1 MiB’lık bloklar halinde okur. Açılan dosyanın ve yoldaki son konumun kimlik, boyut ve zaman bilgileri okuma etrafında doğrulanır. Birebir grupların anahtarı bayt boyutu ve SHA-256 özetidir. Medya adayları görsel tarama için oturumda tutulur.
 - Tamamlanan sonuçlar toplu olarak ana aktöre gelir. İlerleme sınırlandırılmış sıklıkta yayınlanır. Sorun sayısı tam, sorun ayrıntıları en fazla ilk 250 kayıt kadardır. Tek dosya okuma sorunu, diğer kaynaklardaki doğru sonuçların gösterilmesini engellemez.

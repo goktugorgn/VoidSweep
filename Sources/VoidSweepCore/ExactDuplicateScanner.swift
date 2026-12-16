@@ -25,6 +25,12 @@ public struct ExactDuplicateScanner: Sendable {
 
         let fileRoots = roots.filter(\.isFileURL)
         let uniqueRoots = Set(fileRoots.map { $0.standardizedFileURL.resolvingSymlinksInPath() })
+        let recycleComponents = excludingRecycleFolder?.standardizedFileURL.pathComponents
+        func isExcluded(_ url: URL) -> Bool {
+            guard let recycleComponents else { return false }
+            return url.pathComponents.starts(with: recycleComponents)
+        }
+
         for root in uniqueRoots.sorted(by: pathOrder) {
             try Task.checkCancellation()
 
@@ -41,8 +47,7 @@ public struct ExactDuplicateScanner: Sendable {
                 continue
             }
 
-            guard !CleanupLocations.containsHoldingFolder(root),
-                  !CleanupLocations.contains(root, in: excludingRecycleFolder) else { continue }
+            guard !CleanupLocations.containsHoldingFolder(root), !isExcluded(root) else { continue }
             guard let entries = FileManager.default.enumerator(
                 at: root,
                 includingPropertiesForKeys: keys,
@@ -56,10 +61,14 @@ public struct ExactDuplicateScanner: Sendable {
                 continue
             }
 
+            // Re-standardizing each entry can cost a network round trip per file.
+            // The enumerator may spell the root differently (e.g. /private/var
+            // for /var). Keep Foundation's path normalization for those aliases.
+            let prefix = root.absoluteString.hasSuffix("/") ? root.absoluteString : root.absoluteString + "/"
             while let url = entries.nextObject() as? URL {
                 try Task.checkCancellation()
-                if CleanupLocations.isHoldingFolder(url.lastPathComponent)
-                    || CleanupLocations.contains(url, in: excludingRecycleFolder) {
+                let path = url.absoluteString.hasPrefix(prefix) ? url.absoluteURL : url.standardizedFileURL
+                if CleanupLocations.isHoldingFolder(url.lastPathComponent) || isExcluded(path) {
                     entries.skipDescendants()
                     continue
                 }
@@ -69,7 +78,6 @@ public struct ExactDuplicateScanner: Sendable {
                     let values = try url.resourceValues(forKeys: keySet)
                     guard values.isRegularFile == true, values.isSymbolicLink != true,
                           let size = values.fileSize, size > 0 else { continue }
-                    let path = url.standardizedFileURL
                     guard visitedFiles.insert(path).inserted else { continue }
                     let file = ScanCandidate(url: path, root: root, kind: kind, byteCount: Int64(size))
                     candidatesBySize[file.byteCount, default: []].append(file)
