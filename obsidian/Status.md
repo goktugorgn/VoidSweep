@@ -4,7 +4,7 @@
 
 ## Devam noktası · 2026-12-16
 
-`main` dalının uzak deposu [goktugorgn/VoidSweep](https://github.com/goktugorgn/VoidSweep). Güncel commit için `git log -1` ve `git status --short --branch` kullan. [Tests iş akışı](../.github/workflows/tests.yml) her push ve pull request için testleri, kapsam özetini ve release paketini kontrol ediyor. Son koşuyu [GitHub Actions](https://github.com/goktugorgn/VoidSweep/actions/workflows/tests.yml) üzerinden commit kimliğiyle kontrol et.
+`main` dalı [goktugorgn/VoidSweep](https://github.com/goktugorgn/VoidSweep) deposundaki `origin/main` dalını izliyor. `fb14542` için [GitHub Actions doğrulaması](https://github.com/goktugorgn/VoidSweep/actions/runs/49896139403) geçti. [Tests iş akışı](../.github/workflows/tests.yml) her push ve pull request için testleri, kapsam özetini ve release paketini kontrol ediyor.
 
 Geri alma kayıtlarının ayrıştırılması, önceki tarama işlemlerinin yalıtılması, taşıma öncesi son kopya kontrolü ve görsel indeks tamamlandı. Gerçek SMB taramasında görülen hatalı dosya değişikliği uyarısı fotoğraf okuma yolunda düzeltildi. Temiz derlemede 37 test geçti. Depo taşındığı için eski önbellek yolu hata verirse [yeni önbellek komutlarını](Development.md#yönetilen-çalışma-alanı) kullan.
 

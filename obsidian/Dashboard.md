@@ -7,8 +7,8 @@ Mac’te ve bağlı ağ paylaşımlarında birebir fotoğraf ve video kopyaları
 | Sürüm | **0.4.0**, build **6**. Yerel, ad hoc imzalı release paketi `dist/VoidSweep.app`. |
 | İnceleme | %10–%100 fotoğraf benzerliği, birebir ve benzer gruplar, teknik önizleme ve kaliteye göre otomatik işaretleme. |
 | Temizlik | Mac Çöp Sepeti, mevcut NAS çöp klasörü veya aynı paylaşımda ayırma klasörü. Özgün konuma geri alma. |
-| Son doğrulama | Temiz derlemede 37 test geçti. Synology DS223 üzerinde 20 medya dosyasıyla iki gerçek SMB taraması hatasız tamamlandı. Önceki sürümlerde SMB taşıma ve geri alma da denendi. |
-| Açık doğrulamalar | GitHub Actions koşusu, yaklaşık 150 GB arşivde performans, gerçek NFS ve bağlantı kesintisi. |
+| Son doğrulama | Temiz derlemede 37 test geçti. [GitHub Actions](https://github.com/goktugorgn/VoidSweep/actions/runs/49896139403) test, kapsam ve release paket denetimlerini geçti. Synology DS223 üzerinde 20 medya dosyasıyla iki gerçek SMB taraması hatasız tamamlandı. |
+| Açık doğrulamalar | Yaklaşık 150 GB arşivde performans, gerçek NFS ve bağlantı kesintisi. |
 
 ## Proje hafızası
 

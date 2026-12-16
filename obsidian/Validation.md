@@ -2,6 +2,10 @@
 
 [Dashboard](Dashboard.md) · [Tekrar etme adımları](Development.md)
 
+## 2026-12-16 · fb14542 · GitHub Actions
+
+`main` dalına push ile başlayan [49896139403 numaralı koşu](https://github.com/goktugorgn/VoidSweep/actions/runs/49896139403) 3 dakika 13 saniyede başarıyla tamamlandı. GitHub'ın `xcode-27` çalıştırıcısında [macOS işi](https://github.com/goktugorgn/VoidSweep/actions/runs/49896139403/job/153769843549) kaynakları aldı, araç sürümlerini gösterdi, Swift Testing ve kapsam özetini çalıştırdı. Release paketinin plist, çalıştırma izni, simge, lisans ve imza kontrolleri geçti.
+
 ## 2026-12-16 · 0.4.0 build 6 · Commit öncesi tekrar
 
 macOS 27.2.1 arm64, Swift 6.4.2, SDK 27.2 ve Command Line Tools ile yeni modül önbelleği ve yeni SwiftPM dizinlerinde 37 sıralı test geçti. xUnit ve kapsam özeti çekirdekte %93,7, SweepModel'de %86,3 ve SwiftUI ile uygulama girişinde %0 verdi. Temiz release paketinde çalıştırma izni, plist, simge, lisans, arm64 ve ad hoc imza doğrulandı.
