@@ -2,6 +2,45 @@
 
 [Dashboard](Dashboard.md) · [Tekrar etme adımları](Development.md)
 
+## 2026-12-17 · 524bae2 · Kalıcı indeks ve hareketli medya · 0.4.0 build 6
+
+[Kaynak kodu](https://github.com/goktugorgn/VoidSweep/commit/524bae2c0e3c85ad38761e685d67d71a2525290a) için [VoidSweep tests](https://github.com/goktugorgn/VoidSweep/actions/runs/49909069286) ve [CodeQL](https://github.com/goktugorgn/VoidSweep/actions/runs/49909068371) başarıyla tamamlandı. GitHub’ın `xcode-27` çalıştırıcısında Swift testleri, kapsam raporu, release derlemesi, plist, çalıştırma izni, simge, lisans ve imza kontrolleri geçti.
+
+### Yerel doğrulama
+
+macOS 27.2.1 arm64, Swift 6.4.2, SDK 27.2 ve Command Line Tools. Temiz derleme ve son tekrar dahil 46 sıralı Swift Testing testi geçti. Son satır kapsamı çekirdekte %94,8 (1769/1866), SweepModel'de %86,9 (445/512), SwiftUI ve girişte %0 (0/1857). Yerel release 0.4.0 build 6 paketinin arm64, minimum macOS 27.0, plist, çalıştırma izni, simge, lisans ve ad hoc imzası doğrulandı.
+
+- Yönetilen ortamda H.264 kodlama ve çözme kullanılamadı. macOS erişimiyle oluşturulan sentetik H.264 MP4 test kaynağına eklendi. Çözücüye erişen testlerde aynı hareketin GIF ve MP4 sürümleri %90'da eşleşti. %100'de yalnız MP4 çiftinin kalması, sonradan farklılaşan GIF kareleri, süre farkı, tek kareli GIF, bozuk video ve elle işaretleme denetlendi.
+- SQLite için geçici klasörün gerçek üst yolu çözüldü. Yeniden açma, aynı boy ve zamanda dosya değişimi, hasarlı veritabanı, kısmi iptal, erişilemeyen kökün geri gelmesi, uyarlanabilir okuma sınırları ve sonuç sıralaması test edildi. Bağlantı kesintisi yerel klasör adı değiştirilerek benzetildi.
+
+Test dağılımı taşıma ve geri almada 16, birebir taramada 7, kalıcı indeks ve okuma hızında 5, medya incelemede 5, hareketli medyada 3, fotoğraf benzerliğinde 6 ve uygulama modelinde 4 testtir. [Kod ve test haritası](MemoryBank.md#değişiklikten-teste)
+
+### Yerel indeks ölçümü
+
+Yerel diskte Swift `-O` ile iki ayrı süreçte aynı 1.000 sentetik JPEG tarandı. 640 × 480 boyutlu 900 görsel ve 100 birebir kopya kullanıldı. Dosya üretimi sürelerin dışında kaldı. İşletim sistemi önbelleği boşaltılmadı. İki taramada da 100 birebir grup, %90'da toplam 206 grup ve sıfır sorun görüldü.
+
+| Ölçüm | Boş indeks | İndeks yeniden açıldı |
+| --- | ---: | ---: |
+| Keşif | 104,9 ms | 100,2 ms |
+| Birebir karşılaştırma | 19,3 ms | 11,5 ms |
+| Görsel hazırlık | 125,3 ms | 50,1 ms |
+| %90 gruplama | 3,2 ms | 3,0 ms |
+| Toplam | 252,7 ms | 164,8 ms |
+| Tepe bellek | 24 MiB | 19 MiB |
+| İndeksten kullanılan özet / iz | 0 / 0 | 396 / 900 |
+
+Bu sürümde gerçek SMB/NFS, büyük arşiv ve SwiftUI penceresi denenmedi. Aşağıdaki gerçek paylaşım ölçümleri önceki koda aittir. Sentetik JPEG deneyi ağ aktarımını veya video çözme süresini ölçmez.
+
+## 2026-12-17 · 0c0a992 · Salt okunur SMB arşiv ölçümü
+
+Synology DS223, SMB 3.1.1, macOS 27.2.1 arm64, Swift 6.4.2 ve SDK 27.2. Yerelde Swift `-O` ile derlenen çekirdeğe yalnız ölçüm için sayaçlar ve küçük testte örnek sınırı eklendi. Arayüz süreleri dahil değil. Ağın fiziksel bağlantı türü doğrulanmadı. NAS'ta taşıma, silme ve yazma yapılmadı.
+
+Paylaşım keşfi 1.699,69 saniyede 190.078 medya dosyası (456,85 GB) buldu. Bunların 2.473'ü GIF, 19.580'i MP4. Aynı boyuttaki 53.893 dosya (50,78 GB) SHA-256 adayı oldu. Kullanıcının isteğiyle tam karşılaştırma durduruldu. Tüm arşivin kopya sayısı bilinmiyor.
+
+Ayrı ölçümde klasör sırasına göre ilk 820 diğer görsel, 30 GIF ve 150 MP4 seçildi. Örnek 5,74 GB. Önbellekler boşaltılmadı. Örnek seçimi öncesinde aynı paylaşımda keşif yapıldı. Keşif 35,283 sn, 18 adayın (31,57 MB) SHA-256 karşılaştırması 1,504 sn, toplam birebir tarama 36,787 sn sürdü. 7 birebir çiftte 14 dosya bulundu. Fazladan kopyalar toplam 2.118.679 bayt. Örnekteki GIF ve MP4 dosyaları için eş boyutlu aday çıkmadı. Bu ölçümdeki eski kod GIF için yalnız ana kareyi kullanıyordu. MP4 yalnız birebir kontrole giriyordu.
+
+850 görseli temsil eden 843 iz 88,573 saniyede hazırlandı. 30 GIF'in tamamı işlendi. İlk %90 gruplama 6,90 ms, hazır izlerle tekrar %90 5,84 ms, %75 4,21 ms ve %10 7,47 ms sürdü. Tüm ölçüm 125,389 saniye, tepe bellek 131 MiB, sorun sayısı sıfır. %90'da 7 birebir ve 10 benzer grupta toplam 48 dosya, %75'te 30 grupta 79 dosya çıktı. İki eşikte de GIF eşleşmedi. %10'da 27 GIF dahil 847 görsel 44 benzer gruba girdi. Bu geniş eşikte birebir çiftler benzer gruplara katıldı. Benzerlik sonuçları elle doğrulanmadı.
+
 ## 2026-12-16 · fb14542 · GitHub Actions
 
 `main` dalına push ile başlayan [49896139403 numaralı koşu](https://github.com/goktugorgn/VoidSweep/actions/runs/49896139403) 3 dakika 13 saniyede başarıyla tamamlandı. GitHub'ın `xcode-27` çalıştırıcısında [macOS işi](https://github.com/goktugorgn/VoidSweep/actions/runs/49896139403/job/153769843549) kaynakları aldı, araç sürümlerini gösterdi, Swift Testing ve kapsam özetini çalıştırdı. Release paketinin plist, çalıştırma izni, simge, lisans ve imza kontrolleri geçti.
@@ -68,7 +107,9 @@ Otomatik testler; çok kaynaklı birebir tarama, aynı boyutta farklı içerik, 
 
 ## Açık doğrulamalar
 
-- Yaklaşık 150 GB gerçek arşivde süre, bellek kullanımı, fotoğraf biçimi kapsamı ve eşik kalibrasyonu. 5.000 grup testi hazır grupların işaretlenmesini ölçer.
+- Kalıcı indeksle aynı küçük SMB örnekleminin ilk ve ikinci taraması. [Ölçüm adımları](Development.md#büyük-arşiv-ölçümü)
+- SwiftUI penceresinde kaynakları geri getirme, eşik değişimi ve işaretleme. 5.000 grup testi hazır grupların işaretlenmesini ölçer.
+- Gerçek fotoğraf, GIF ve video çiftlerinde eşik kalibrasyonu ve farklı kodeklerin denenmesi.
 - Gerçek NFS üzerinde tarama, taşıma ve geri alma. SMB ve NFS bağlantısının işlem sırasında kesilmesi ve aynı yola yeniden bağlanma.
 - Dağıtım kararı verilirse hedef Mac’lerde kurulum, dağıtım imzası ve noter onayı.
 

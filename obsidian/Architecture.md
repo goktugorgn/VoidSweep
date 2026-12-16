@@ -9,9 +9,12 @@
 | `Package.swift` | macOS 27 hedefi, çalıştırılabilir uygulama, çekirdek ve test hedefleri |
 | `Sources/VoidSweep/VoidSweepApp.swift` | Tek ana pencere ve uygulama giriş noktası |
 | `Sources/VoidSweepCore/ExactDuplicateScanner.swift` | Klasör keşfi, boyuta göre aday seçimi, SHA-256, sorun ve ilerleme kaydı |
+| `Sources/VoidSweepCore/ScanCache.swift` | Yerel SQLite indeksi, dosya ve hacim kimliğiyle kayıt doğrulama |
+| `Sources/VoidSweepCore/AdaptiveReads.swift` | Tamamlanan iş hızına, okuma hatalarına ve cihaz kaynaklarına göre eşzamanlı görev sınırı |
+| `Sources/VoidSweepCore/MediaFingerprint.swift` | Tek görsel ve zaman örneklemeli GIF/video izleri |
 | `Sources/VoidSweepCore/PhotoSource.swift` | Görsel iz ve fotoğraf öznitelikleri için doğrulanmış dosyadan salt okunur Image I/O kaynağı |
 | `Sources/VoidSweepCore/PhotoFingerprint.swift` | EXIF yönü uygulanmış küçük görsel, algısal piksel izi ve kalite bilgisi |
-| `Sources/VoidSweepCore/PhotoSimilarityIndex.swift` | Oturumluk görsel iz önbelleği ve eşiğe göre referans kopyalar etrafında gruplama |
+| `Sources/VoidSweepCore/PhotoSimilarityIndex.swift` | Bellekteki izleri eşiğe göre doğrudan referans kopyalar etrafında gruplama |
 | `Sources/VoidSweepCore/ScanModels.swift` | Medya dosyası, eşleşme grubu, sonuç, ilerleme ve dosya sorunları |
 | `Sources/VoidSweepCore/MediaKind.swift` | Fotoğraf ve video türü belirleme |
 | `Sources/VoidSweepCore/MediaDetails.swift` | Image I/O ve AVFoundation ile seçili medyanın teknik bilgileri |
@@ -32,8 +35,10 @@
 
 | Veri | Yaşam süresi |
 | --- | --- |
-| Kaynak klasörleri, eşik, sonuçlar, satır seçimi ve işaretler | Ana pencerenin `SweepModel` oturumu. Yeni oturum %90 ile açılır. |
-| Görsel izler ve teknik öznitelikler | Tarama oturumu boyunca bellekte tutulur. Quick Look küçük görselleri ayrıca piksel bayt maliyetiyle 64 MiB sınırı ayarlanmış bir `NSCache` kullanır. |
+| Sonuçlar, satır seçimi ve işaretler | Ana pencerenin `SweepModel` oturumunda tutulur. |
+| Son tarama kaynakları ve eşiği | Yerel tercihlerde `lastScanRoots` ve `lastScanThreshold`. Uygulama boş liste ve %90 ile açılır. Geri yükleme ve tarama ayrı kullanıcı işlemleridir. |
+| Tamamlanan SHA-256 hesapları ve görsel izler | `~/Library/Application Support/VoidSweep/Index/analysis.sqlite` içinde tutulur. Tamamlanmayan dosya bir sonraki taramada baştan okunur. |
+| Gruplama indeksi ve teknik öznitelikler | Tarama oturumu boyunca bellekte tutulur. Quick Look küçük görselleri ayrıca fiziksel belleğin 1/256’sına göre 32–192 MiB arasında maliyet sınırı ayarlanan bir `NSCache` kullanır. |
 | NAS hedefi ve özel çöp klasörü | `com.voidsweep.app` tercihlerinde `nasCleanupDestination` ve `nasRecycleFolder`. Paylaşım çöpünün eski `synologyRecycle` değeri tercih uyumluluğu için korunur. |
 | Taşıma ve geri alma kayıtları | `~/Library/Application Support/VoidSweep/Undo/` altında dosya başına kayıt. Uygulama yeniden açılınca okunur. |
 
@@ -43,21 +48,23 @@
 
 - Kullanıcının seçtiği klasörler, uygulamanın tarama sınırıdır. Arka plan taraması kökleri standartlaştırır, aynı URL’yi bir kere sayar ve klasörleri alt klasörleriyle dolaşır.
 - Dosyanın uzantısını UTType ve bilinen kamera RAW uzantıları üzerinden değerlendirir. Normal, boş olmayan fotoğraf ve video dosyalarını aday kabul eder. Gizli girişler, paket içi dosyalar, Çöp Sepeti ve ayırma klasörleri ile tarama içinde karşılaşılan sembolik bağlantılar kapsam dışıdır. Ayarlanmış özel NAS çöp klasörü de atlanır. Tarama dosya içeriğine yazmaz.
-- Önce boyutları toplar. Aynı boyuttaki kümeleri CryptoKit SHA-256 ile, 1 MiB’lık bloklar halinde okur. Açılan dosyanın ve yoldaki son konumun kimlik, boyut ve zaman bilgileri okuma etrafında doğrulanır. Birebir grupların anahtarı bayt boyutu ve SHA-256 özetidir. Fotoğraf adayları görsel tarama için oturumda tutulur.
+- Önce boyutları toplar. Aynı boyuttaki kümeleri CryptoKit SHA-256 ile, 1 MiB’lık bloklar halinde okur. Açılan dosyanın ve yoldaki son konumun kimlik, boyut ve zaman bilgileri okuma etrafında doğrulanır. Birebir grupların anahtarı bayt boyutu ve SHA-256 özetidir. Medya adayları görsel tarama için oturumda tutulur.
 - Tamamlanan sonuçlar toplu olarak ana aktöre gelir. İlerleme sınırlandırılmış sıklıkta yayınlanır. Sorun sayısı tam, sorun ayrıntıları en fazla ilk 250 kayıt kadardır. Tek dosya okuma sorunu, diğer kaynaklardaki doğru sonuçların gösterilmesini engellemez.
-- İptal klasör girişleri ve okuma blokları arasında kontrol edilir. İşletim sisteminin beklettiği ağ okuması bitene kadar iptal bekleyebilir. Okuma sıralıdır. Gerçek NAS ölçümü, paralellik veya parça imzasına ihtiyaç olup olmadığını belirleyecek.
+- İptal klasör girişleri ve okuma blokları arasında kontrol edilir. İşletim sisteminin beklettiği ağ okuması bitene kadar iptal bekleyebilir. Klasör keşfi sıralıdır. Özet ve görsel iz aşamalarında görev grubu tek okuyucuyla başlar. İş tamamlama hızına göre genişler, yavaşlamada ve hatada daralır. İşlemci sayısı, fiziksel bellek, düşük güç ve ısıl durum başlangıçtaki üst sınırı belirler. En çok altı eşzamanlı görev kullanılır.
+- `ScanCache` aktörü SQLite WAL ile her biten hesabı kaydeder. Hacim, dosya yolu ve hesap türünün özeti kayıt anahtarıdır. Dosya numarası, boyut, değiştirilme zamanı ve durum değişim zamanı nanosaniyeleriyle karşılaştırılır. Ağ hacimlerinde aynı kaynak ve bağlama yolu kullanılır. Kayıt bütünlük kontrolünden geçmezse dosya yeniden okunur. İndeks açılmazsa tarama önbelleksiz devam eder. Klasör listesi, medya içeriği ve işaretler veritabanına yazılmaz.
 
 ## Görsel benzerlik
 
 - `PhotoSource.swift`, fotoğrafı salt okunur ve `O_NOFOLLOW` ile açar. Dosya tanıtıcısının kimliği tarama kaydıyla eşleşirse Image I/O, `CGDataProvider` üzerinden istenen konumlardaki baytları `pread` ile okur. Bu yöntem hem iz hem teknik bilgi okumasında kullanılır. İşlemden önce ve sonra yoldaki dosyanın kimliği, boyutu, `mtime` ve `ctime` değerleri denetlenir.
-- Uygulama %100’de yalnızca birebir grupları döndürür. Daha düşük bir eşikte Image I/O, yön bilgisi uygulanmış en çok 128 piksellik küçük görsel üretir. Beyaz zemin üzerine 32 × 32 sRGB’ye indirgenen örnekten 63 bit DCT izi ve 8 × 8 renk özeti çıkar. Birebir grup başına okunabilen tek bir temsilci yeterlidir. Kodek ve biçim desteği macOS üzerindeki Image I/O desteğine bağlıdır.
-- Skor, ağırlıklı Hamming uzaklığı ile ortalama renk farkını kullanır. En-boy oranlarının logaritmik farkı 0,18’i aşarsa skor sıfırdır. Görsel skor en fazla %99’dur. Bu ölçek uygulamaya özgüdür ve olasılık olarak kalibre edilmemiştir. Video içerikleri görsel karşılaştırmaya girmez.
+- Uygulama %100’de yalnızca birebir grupları döndürür. Daha düşük bir eşikte Image I/O, yön bilgisi uygulanmış en çok 128 piksellik küçük görsel üretir. Beyaz zemin üzerine 32 × 32 sRGB’ye indirgenen örnekten Accelerate vDSP matris çarpımıyla 63 bit DCT izi ve 8 × 8 renk özeti çıkar. Birebir grup başına okunabilen tek bir temsilci yeterlidir. Desteklenen biçimleri görüntülerde Image I/O, videolarda AVFoundation ve sistemin kullanabildiği çözücüler belirler.
+- Skor, ağırlıklı Hamming uzaklığı ile ortalama renk farkını kullanır. En-boy oranlarının logaritmik farkı 0,18’i aşarsa skor sıfırdır. Görsel skor en fazla %99’dur. Bu ölçek uygulamaya özgüdür ve olasılık olarak kalibre edilmemiştir. Tek kareli GIF sabit görüntü olarak işlenir.
+- Hareketli GIF için kare gecikmeleri, video için AVFoundation süre ve yön bilgisi kullanılır. Sürenin %10, %30, %50, %70 ve %90 noktalarından örnek alınır. İki süre arasında en fazla 150 ms veya uzun sürenin %8’i kadar fark kabul edilir, büyük olan sınır geçerlidir. İlk karenin Hamming uzaklığı adayları daraltır. Beş kare skorunun en küçüğü seçilen eşiğe eşit veya daha yüksek olmalıdır. Ses karşılaştırılmaz. Sabit ve hareketli izler ayrı tutulur.
 - Adaylar kalite sırasıyla ele alınır. Hamming indeksi en çok dört bit farkta izin verilen farktan bir fazla ayrık blok kullanır. En az bir blok eşleşmelidir. Daha geniş aralıkta iz dizisini doğrudan karşılaştırır. Birden çok referans uygunsa önce doğrudan skoru daha yüksek olan, sonra kalite sırasındaki ilk referans seçilir. Dolaylı eşleşme grupları zincir halinde birleştirmez. Bir dosya aynı anda yalnızca bir grupta bulunur.
 - Kaydırıcı hazır görsel izleri kullanır. Eşik değişince mevcut işaretler ve otomatik işaretleme geri alma durumu temizlenir. Taşıma ve geri alma mevcut görsel izlerle grupları günceller. Görsel aşama başarısız olursa uygulama durumu bildirip %100 sonuçlarına döner.
 
 ## İnceleme ve güvenilirlik
 
-Liste satırlarının kimliği dosya URL’sidir. İnceleme seçimi, işaretleme durumu ve önizleme birbirinden ayrıdır. Tam grubun işaretlenmesi istenirse görüntü sırasındaki ilk işaretsiz öğe korunur. **Otomatik İşaretle** benzer grupta önce piksel sayısına, ardından tanınan RAW/kayıpsız biçimlere, bit derinliğine ve değiştirilme zamanına bakar. Birebir grupta değiştirilme zamanı kullanılır. İşaretleme sırasında ağdan yeni bilgi okunmaz. **Bu Kopyayı Koru** yalnızca ilgili grubun işaretlerini düzenler.
+Liste satırlarının kimliği dosya URL’sidir. İnceleme seçimi, işaretleme durumu ve önizleme birbirinden ayrıdır. Tam grubun işaretlenmesi istenirse görüntü sırasındaki ilk işaretsiz öğe korunur. **Otomatik İşaretle** benzer hareketli medya gruplarına dokunmaz. Benzer fotoğraf grubunda önce piksel sayısına, ardından tanınan RAW/kayıpsız biçimlere, bit derinliğine ve değiştirilme zamanına bakar. Birebir grupta değiştirilme zamanı kullanılır. İşaretleme sırasında ağdan yeni bilgi okunmaz. **Bu Kopyayı Koru** yalnızca ilgili grubun işaretlerini düzenler.
 
 Sağ panel öznitelikleri istek üzerine arka planda okur. Okunan dosyanın anlık kimliği tarama kaydıyla karşılaştırılır. Başarılı bilgiler birebir grupta özet ve medya türüne göre, benzer grupta dosya URL’sine göre yeniden kullanılır. Dosya değiştirilme zamanı her kopya için kendi dosya sisteminden gelir.
 

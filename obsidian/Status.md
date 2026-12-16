@@ -1,30 +1,27 @@
 # Durum ve devir
 
-[Dashboard](Dashboard.md) · 2026-12-16
+[Dashboard](Dashboard.md) · [Proje hafızası](MemoryBank.md) · [Doğrulama](Validation.md) · 2026-12-17
 
-## Devam noktası · 2026-12-16
+## Güncel sürüm
 
-`main` dalı [goktugorgn/VoidSweep](https://github.com/goktugorgn/VoidSweep) deposundaki `origin/main` dalını izliyor. `fb14542` için [GitHub Actions doğrulaması](https://github.com/goktugorgn/VoidSweep/actions/runs/49896139403) geçti. [Tests iş akışı](../.github/workflows/tests.yml) her push ve pull request için testleri, kapsam özetini ve release paketini kontrol ediyor.
+**0.4.0, build 6** · [Kaynak kodu 524bae2](https://github.com/goktugorgn/VoidSweep/commit/524bae2c0e3c85ad38761e685d67d71a2525290a) · [main dalının testleri](https://github.com/goktugorgn/VoidSweep/actions/workflows/tests.yml?query=branch%3Amain)
 
-Geri alma kayıtlarının ayrıştırılması, önceki tarama işlemlerinin yalıtılması, taşıma öncesi son kopya kontrolü ve görsel indeks tamamlandı. Gerçek SMB taramasında görülen hatalı dosya değişikliği uyarısı fotoğraf okuma yolunda düzeltildi. Temiz derlemede 37 test geçti. Depo taşındığı için eski önbellek yolu hata verirse [yeni önbellek komutlarını](Development.md#yönetilen-çalışma-alanı) kullan.
+- İlk 0.4.0 sürümünün kaynak tabanı `308053a`. Son değişikliklerde sürüm numarası korunarak `dist/VoidSweep.app` yeniden üretildi. Yerel paket arm64, minimum macOS 27.0 ve ad hoc imzalı.
+- [VoidSweep tests](https://github.com/goktugorgn/VoidSweep/actions/runs/49909069286) ve [CodeQL](https://github.com/goktugorgn/VoidSweep/actions/runs/49909068371) `524bae2` için başarılı. GitHub Actions üzerinde Swift testleri, kapsam özeti ve release paket kontrolü tamamlandı.
+- Temiz yerel derlemede 46 test geçti. Satır kapsamı çekirdekte %94,8 ve uygulama modelinde %86,9. SwiftUI penceresi ayrıca elle denenmeli. [Ortam ve kapsam](Validation.md) · [H.264 denemesi](Development.md#kalıcı-indeks-ve-hareketli-medya)
+- Kalıcı indeksle 1.000 sentetik JPEG iki ayrı süreçte tarandı. İlk tarama 252,7 ms, ikinci tarama 164,8 ms sürdü. Her iki çalışmada aynı sayıda grup ve sıfır sorun görüldü. Bu süreler yerel disk ve çekirdek için geçerlidir.
 
-Kullanıcının seçtiği `Media` paylaşımı salt okunur tarandı. 26,19 GB medya içinde yalnız 16 fotoğraf bulundu. [Ölçüm sonuçları](Validation.md) büyük fotoğraf arşivine genellenmemeli.
+## Son değişiklikler
 
-## Güncel taban
+- **Tekrar tarama.** SQLite indeksi tamamlanan dosya özetlerini ve görsel izleri saklıyor. Son klasörler ve eşik kullanıcı isteğiyle geri geliyor. Yeni tarama klasörleri yeniden listeliyor. İşaretler geri yüklenmiyor.
+- **Performans.** Eşzamanlı okuma sayısı makine kaynaklarına, güç ve ısı durumuna ve işlerin tamamlanma hızına uyarlanıyor. Fotoğraf izi Accelerate ile hesaplanıyor. Yapay zekâ kullanılmıyor.
+- **Eşleşme.** %100 boyut ve SHA-256 eşleşmesine ayrıldı. Daha düşük eşiklerde hareketli GIF ve videolar beş kare ve süre üzerinden karşılaştırılıyor. Ses analiz edilmiyor. Benzer hareketli medya gruplarını kullanıcı elle işaretliyor.
+- **Koruma.** İnceleme ve taşıma onayı ayrı adımlar. Her grupta en az bir kopya kalıyor. Mac Çöp Sepeti ve aynı ağ paylaşımındaki hedefler için geri alma geçmişi, analiz indeksinden ayrı tutuluyor.
 
-- Uygulama **0.4.0**, build **6**. İlk sürümün kaynak tabanı `308053a`. Son düzeltmelerle paket yeniden üretildi, sürüm numarası değişmedi.
-- Yerel release paketi `dist/VoidSweep.app`. Paket, minimum macOS 27.0 hedefiyle bu Mac’te arm64 olarak üretildi. Uygulama simgesi paket içinde ve ad hoc imza doğrulandı.
-- Güncel özellik kapsamı [Ürün](Product.md), veri ve iş akışı [Mimari](Architecture.md) sayfasında. Ayrıntılı test kanıtları [Doğrulama](Validation.md) sayfasında.
+## Açık doğrulamalar
 
-## Tamamlanan iş
+1. **Kısa SMB ölçümü.** Önceki `0c0a992` koduyla 190.078 medya dosyası keşfedildi. Tam karşılaştırma kullanıcının süre tercihiyle durduruldu. [1.000 dosyalık eski ölçüm](Validation.md) yalnız seçilen örneği kapsıyor. Tam taramayı kendiliğinden başlatma. Yeni bir deneme istenirse aynı küçük örneklemin [ilk ve ikinci taramasını](Development.md#büyük-arşiv-ölçümü) salt okunur karşılaştır.
+2. **Arayüz ve medya.** [Yerel arayüz denemesinde](Development.md#yerel-arayüz-denemesi) klasörleri geri getirme, iptal, eşik değişimi ve işaretleri denetle. Gerçek GIF ve video çiftlerinde farklı kare hızları, süreler ve kodeklerle kaçan veya ilgisiz eşleşmeleri kaydet.
+3. **Ağda geri alma.** [SMB ve NFS denemesini](Development.md#smb-ve-nfs-denemesi) yalnız yazma izni olan deneme paylaşımında sentetik dosyalarla yap. Kesintiden sonra aynı yola yeniden bağlanmayı ve kalan kayıtları kontrol et.
 
-- Birebir fotoğraf ve video taraması, %10–%100 görsel fotoğraf eşiği, oturumluk görsel iz önbelleği ve teknik medya önizlemesi çalışıyor. %100 yalnızca birebir dosya eşleşmelerini gösteriyor.
-- Otomatik işaretleme benzer grupta teknik kaliteye göre, birebir grupta son değiştirilme zamanına göre bir dosya koruyor. Kullanıcı korunacak dosyayı değiştirebiliyor.
-- Mac Çöp Sepeti, varsayılan veya özel NAS çöp klasörü ve aynı paylaşımda ayırma hedefi kullanılabiliyor. Taşıma Geçmişi uygulama yeniden açıldığında da geri alma kayıtlarını sunuyor.
-
-## Sıradaki iş
-
-1. Yetkili bir test kökünde yaklaşık 150 GB arşivi ölç. Birebir taramanın dosya keşfi ve karşılaştırma aşamalarını, ilk görsel iz hazırlığını ve önbellekten eşik değiştirme süresini ayrı kaydet. [Ölçüm adımları](Development.md#büyük-arşiv-ölçümü)
-2. Bir NFS test paylaşımı erişilebilir olduğunda ayırma, geri alma ve bağlantı kesintisini test et. Aynı senaryoyu SMB’de bağlantı kopması ve aynı yola yeniden bağlanma için tekrarla. [Ağ testi](Development.md#smb-ve-nfs-denemesi)
-
-Görsel kalibrasyon, eşlikçi dosyaları birlikte işleme, hatırlanan kaynaklar ve Apple Photos entegrasyonu için güncel kapsamı [Ürün](Product.md#sınırlar-ve-açık-kararlar) sayfasından kontrol et. Ağ testlerinde kullanıcının seçtiği kök ve sentetik dosyalarla mevcut çalışma verisini ayır.
+Eşlikçi dosyalar ve Apple Photos gibi ürün kararları için [sınırlar ve açık kararlar](Product.md#sınırlar-ve-açık-kararlar) bölümüne bak.

@@ -21,7 +21,9 @@ Simge değiştirilirken kökteki `VoidSweep.png` ile birlikte `scripts/VoidSweep
 
 ## GitHub Actions
 
-[Tests](../.github/workflows/tests.yml) push, pull request ve elle tetiklemede `xcode-27` üzerinde sıralı Swift Testing, kapsam özeti ve release paket kontrolü çalıştırır. Özet için yerel komutlar
+[Tests](../.github/workflows/tests.yml) push, pull request ve elle tetiklemede `xcode-27` üzerinde sıralı Swift Testing, kapsam özeti ve release paket kontrolü çalıştırır. [main dalındaki koşular](https://github.com/goktugorgn/VoidSweep/actions/workflows/tests.yml?query=branch%3Amain) içinden `git rev-parse HEAD` ile aynı commit’i aç. **VoidSweep tests** içinde hem kapsam adımının hem release kontrolünün geçtiğini doğrula. CodeQL ayrı bir iş akışıdır. Aynı dala yeni bir push önceki test koşusunu iptal edebilir. [Doğrulama](Validation.md) kaydına test edilen commit’i ve koşunun kalıcı bağlantısını ekle.
+
+Yerelde aynı kapsam raporunu şu komutlarla üret.
 
 ```sh
 swift test --disable-xctest --no-parallel --enable-code-coverage --xunit-output .build/tests.xml
@@ -97,6 +99,13 @@ Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi
 - %100’de yalnız birebir PNG çiftini gör. Kaydırıcıyı %90’a getir ve JPEG’in üç dosyalı benzer gruba katıldığını kontrol et. %100’e dönüp %10’a kadar in. Hazır görsel izlerle yeni klasör taraması başlamadan grup geri gelmeli. Geniş eşiğin ilgisiz görselleri de eşleştirebileceğini hesaba kat.
 - Daha küçük JPEG’e daha yeni bir dosya zamanı ver. **Otomatik İşaretle** ile benzer grupta büyük PNG’nin korunduğunu doğrula. Eşik değişince önceki işaretler temizlenmeli.
 
+## Kalıcı indeks ve hareketli medya
+
+- `Tests/VoidSweepCoreTests/Fixtures/Grays.mp4` bir saniyelik, 240 × 160 boyutlu sentetik H.264 test videosudur. Beş gri seviye 200’er ms sürer. `MotionTests.swift` aynı akışı 120 × 80 GIF olarak üretir. Yönetilen ortamda H.264 çözme engellenirse testleri macOS medya çözücülerine erişebilen bir ortamda çalıştır.
+- Aynı kaynakları iki kez tara ve ikinci sonuçta kullanılan özet ve iz sayılarını kontrol et. **Klasörleri Geri Getir** önceki yolları ve eşiği getirir. **Tara** öncesi erişim başlamamalı. **Klasörleri Unut** tercih kaydını kaldırmalı.
+- İki eşit MP4 ve görsel olarak eşleşen hareketli GIF ile %100 ve %90 gruplarını karşılaştır. **Otomatik İşaretle** benzer hareketli medya grubunda elle verilmiş kararları korumalı.
+- Algoritmanın ürettiği iz veya örnekleme biçimi değiştiğinde `PhotoSimilarityIndex.swift` içindeki `visual-v1` anahtarını yeni sürüme geçir.
+
 ## Taşıma ve geri alma denemesi
 
 - Kendi oluşturduğun bir yerel kopyayı işaretleyip **İşaretlileri Taşı** ile Mac Çöp Sepeti’ne gönder. Özgün klasörü kontrol et, uygulamayı yeniden aç ve **Taşıma Geçmişi** üzerinden geri al. Dosya içeriğinin aynı kaldığını doğrula.
@@ -114,7 +123,8 @@ Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi
 
 ## Büyük arşiv ölçümü
 
-1. Kullanıcının seçtiği yaklaşık 150 GB arşiv kökünü, protokolü, bağlantı türünü, sürümü ve soğuk ya da sıcak ilk çalıştırma koşulunu kaydet. Ölçüm için dosya taşıma adımı gerekmez.
-2. Yeni oturumda eşiği %100’e getirip tara. Keşiften karşılaştırmaya geçişi ve sonuçların görünme zamanını işaretle. Görünür dosya, grup ve sorun sayılarını kaydet.
-3. Aynı sonuçlarda ilk kez %90’a inerek görsel iz hazırlama süresini ölç. Hazırlık tamamlandığında %100, %90, %75 ve %10 arasında geçip hazır izlerle gruplama süresini ve grup sayısını kaydet.
-4. Etkinlik Monitörü’nde süreç belleğinin tepe değerini gözle. Temsilî dosya çiftlerinde kaçırılan ve ilgisiz eşleşmeleri, kullanılan biçimleri ve okuma hatalarını örnekle. Sonuçları [Doğrulama](Validation.md) sayfasına işle.
+1. Kullanıcının seçtiği kapsamda salt okunur çalış. Kısa denemede en fazla 1.000 medya dosyasını aynı seçim sırasıyla iki kez kullan. Önceki örnek 820 diğer görsel, 30 GIF ve 150 MP4 içeriyordu. Tam paylaşımı listeleme süresini örneklem süresine katma. Dosya taşıma veya silme işlemi yapma.
+2. Commit, macOS, protokol, bağlantı türü, örnek sayıları ve ölçümün uygulamada mı çekirdekte mi yapıldığını kaydet. İlk geçiş için çekirdek deneyinde ayrı, boş bir yerel indeks kullan. Uygulamada mevcut indeks kullanılıyorsa durumunu belirt. Kullanıcının indeksini ve geri alma geçmişini koru.
+3. %100’de keşif ve SHA-256 karşılaştırmasını ayrı ölç. Toplam medya boyutunu, eş boyutlu adayların sayısını ve boyutunu ayrı raporla. %90’a inince ilk görsel hazırlık süresini ve gruplama süresini ayır. Aynı oturumda eşiği tekrar değiştirmek yalnızca hazır izlerle gruplamayı ölçer.
+4. İkinci geçişte süreci yeniden başlat, aynı indeksi aç ve aynı kaynakları tekrar tara. İki geçişte de tepe bellek, süre, atlanan dosya, sorun, grup ve dosya sayılarını kaydet. Çekirdek ölçümünde yeniden kullanılan özet ve iz sayılarını ekle. İşletim sistemi önbelleğinin durumunu belirt.
+5. Değişmeyen örneklemde aynı eşiklerde grup üyeliklerini karşılaştır. Fark varsa dosya kimliğini ve çözme hatalarını incele. GIF ve MP4 çiftlerini elle değerlendir. [Doğrulama](Validation.md) sayfasında toplu sonuçları paylaş, kişisel yolları ve dosya adlarını yayımlama.

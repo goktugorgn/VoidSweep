@@ -2,25 +2,33 @@
 
 [Dashboard](Dashboard.md) · [Güncel durum](Status.md)
 
-VoidSweep, seçtiğin Mac ve bağlı ağ klasörlerinde birebir fotoğraf ve video kopyalarını ve görsel olarak benzer fotoğrafları inceler. Bir NAS klasörünü tek başına tarayabilir ya da birden çok kaynak ekleyip bunların birleşiminde eşleşme arayabilirsin. SMB/NFS bağlantısını macOS üzerinden kur.
+VoidSweep, seçtiğin Mac ve bağlı ağ klasörlerinde birebir fotoğraf ve video kopyalarını ve görsel olarak benzer fotoğraf, GIF ve videoları inceler. Bir NAS klasörünü tek başına tarayabilir ya da birden çok kaynak ekleyip bunların birleşiminde eşleşme arayabilirsin. SMB/NFS bağlantısını macOS üzerinden kur.
 
 ## Tara ve incele
 
 1. **Klasör Ekle** ile kaynakları ekle ve **Tara**. Tarama alt klasörleri kapsar. **Okuma Sorunları** erişilemeyen veya okunamayan öğeleri gösterir.
-2. **Fotoğraf Benzerliği** ayarı %10–%100 arasında çalışır ve uygulama açıldığında %90’dan başlar. %100 yalnızca aynı boyutta ve aynı SHA-256 özetiyle doğrulanan dosya kopyalarını gösterir. Daha düşük eşikler benzer fotoğraf gruplarını da getirir. Videolar birebir eşleşir.
-3. Eşiği tarama sonrasında da değiştirebilirsin. İlk görsel karşılaştırma fotoğrafların izlerini hazırlar. Sonraki ayarlamalar aynı oturumdaki izleri kullanır. **Birebir Sonuçlara Dön** görsel hazırlığı durdurup %100 sonuçlarını gösterir.
+2. **Medya Benzerliği** ayarı %10–%100 arasında çalışır ve uygulama açıldığında %90’dan başlar. %100 yalnızca aynı boyutta ve aynı SHA-256 özetiyle doğrulanan dosya kopyalarını gösterir. Daha düşük eşikler benzer fotoğraf, hareketli GIF ve video gruplarını da getirir.
+3. Eşiği tarama sonrasında da değiştirebilirsin. İlk görsel karşılaştırma medya dosyalarının izlerini hazırlar. Sonraki ayarlamalar aynı oturumdaki izleri kullanır. **Birebir Sonuçlara Dön** görsel hazırlığı durdurup %100 sonuçlarını gösterir.
 4. Sağ panel dosyanın biçimini, boyutunu, çözünürlüğünü ve değiştirilme tarihini gösterir. Okunabilir gömülü veriler varsa fotoğrafta çekim tarihi ve kamera bilgisi, videoda süre, kare hızı ve kodek de görünür. `Space` veya çift tıklama Quick Look’u açar.
 
-Görsel skor, aynı görüntünün farklı çözünürlük ve biçimdeki sürümlerini karşılaştırmak için hesaplanan bir eşiktir. Düşük değer daha geniş bir aday kümesi verir. Her dosya bir sonuç grubunda görünür. Bir birebir kopya grubu görsel varyantlarla birleştiğinde üyeleri benzer grubun içinde gösterilir.
+Görsel skor, aynı görüntünün farklı çözünürlük ve biçimdeki sürümlerini karşılaştırmak için hesaplanan bir eşiktir. Düşük değer daha geniş bir aday kümesi verir. Her dosya en fazla bir sonuç grubunda görünür. Bir birebir kopya grubu görsel varyantlarla birleştiğinde üyeleri benzer grubun içinde gösterilir.
+
+Hareketli GIF ve videolarda süre ve beş örnek kare değerlendirilir. Tek kareli GIF fotoğraf sayılır. Farklı çözünürlüklerdeki veya farklı biçimlerdeki hareketli içerikler eşleşebilir. Ses, ara sahneler ve GIF tekrar sayısı değerlendirilmez. Kırpılmış ya da zamanlaması değişmiş videolar gözden kaçabilir. Görseli çözülemeyen dosyalar birebir sonuçlarda kalabilir.
+
+## Yeniden başlatma ve yerel kayıtlar
+
+- **Tara** kaynakları yeniden listeler. Her tamamlanmış dosya özeti veya görsel iz yerel indekse ayrı ayrı kaydedilir. Kayıtlı analizlerin kaçının kullanıldığı sonuç bölümünde gösterilir. İndeks açılamazsa tarama yeni hesaplarla sürer.
+- Uygulamayı yeniden açtığında **Son tarama → Klasörleri Geri Getir** ile son klasörleri ve eşiği çağır. Bağlantı kesildiyse aynı paylaşımı aynı konuma bağla. Listeyi kontrol edip **Tara** ile devam et. Yarım kalan dosya baştan okunur. **Klasörleri Unut** tercih kaydını kaldırır. Analiz indeksi ve taşıma geçmişi ayrı saklanır.
 
 ## Hangi kopya kalır?
 
 Önizleme seçimi ve kaldırma işareti ayrı durumlardır. `Shift` aralık, `⌘` ayrı satırları seçer. **Seçileni İşaretle** seçili dosyaları taşıma adayı yapar ve her grupta en az bir kopyayı işaretsiz bırakır.
 
-- **Otomatik İşaretle** benzer grupta piksel sayısını önceliklendirir. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme zamanı değerlendirilir. Kalite sırası dosyanın ölçülebilen teknik özelliklerine dayanır.
+- **Otomatik İşaretle** benzer fotoğraf grubunda piksel sayısını önceliklendirir. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme zamanı değerlendirilir. Kalite sırası dosyanın ölçülebilen teknik özelliklerine dayanır.
+- Benzer GIF ve video gruplarında otomatik işlem elle konmuş işaretleri değiştirmez. Önizlemeyi ve sesi kontrol ettikten sonra işaretlemeyi elle yap.
 - Birebir grupta en son değiştirilen dosya korunur. Tam eşitlikte sonuç sırasındaki ilk dosya kalır.
 - **Bu Kopyayı Koru** aynı gruptaki diğer dosyaları işaretler. **İşareti Kaldır** seçili işaretleri temizler. **İşaretlemeyi Geri Al** son otomatik işlemin önceki işaretlerini geri getirir.
-- Eşiği değiştirmek, kaynak listesini değiştirmek veya yeniden taramak mevcut işaretleri temizler. Kaynak listesi, eşik ve işaretler tarama oturumuna aittir.
+- Eşiği değiştirmek, kaynak listesini değiştirmek veya yeniden taramak mevcut işaretleri temizler. Satır seçimi ve işaretler oturum kapanınca kaybolur.
 
 ## Taşı ve geri al
 
@@ -43,5 +51,5 @@ Tarama sonrası değişen dosyalar, gruptaki korunacak kopyası kaybolan dosyala
 
 - Şu anki görsel ölçüm farklı boyut ve biçimdeki aynı kareyi hedefler. Belirgin kadraj değişiklikleri ve seri çekimler ayrı değerlendirme ister.
 - Önizleme ve teknik öznitelikler macOS’un ilgili biçimi okuyabilmesine bağlıdır. Gömülü bilgi eksikse önizleme paneli mevcut dosya bilgilerini gösterir.
-- Live Photo ve RAW eşlikçilerinin birlikte taşınması, hatırlanan kaynak ve tarama oturumları, korunan kaynak klasörler ve Apple Photos arşivi sonraki ürün kararlarıdır.
+- Live Photo ve RAW eşlikçilerinin birlikte taşınması, korunan kaynak klasörler ve Apple Photos arşivi sonraki ürün kararlarıdır.
 - Doğrulanan SMB ve açık NFS senaryoları [Doğrulama](Validation.md) sayfasında kayıtlıdır.

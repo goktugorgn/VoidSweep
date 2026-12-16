@@ -7,6 +7,7 @@
 <p align="center">Mac ve NAS arşivleri için fotoğraf ve video kopyası bulucu.</p>
 
 <p align="center">
+  <a href="https://github.com/goktugorgn/VoidSweep/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/goktugorgn/VoidSweep/actions/workflows/tests.yml/badge.svg?branch=main" alt="main dalında VoidSweep testleri"></a>
   <a href="#derle-ve-çalıştır"><img src=".github/badges/macos.svg" alt="macOS 27 ve üzeri"></a>
   <a href="Package.swift"><img src=".github/badges/swift.svg" alt="Swift 6.4"></a>
   <a href="obsidian/Status.md"><img src=".github/badges/release.svg" alt="Sürüm 0.4.0"></a>
@@ -30,14 +31,19 @@ Bir fotoğrafın orijinali Mac’te, mesajlaşma için küçültülmüş sürüm
 | --- | --- | --- |
 | **Birebir kopya** | Fotoğraf ve videoda dosya boyutu ve SHA-256 özeti. Dosyaların adları farklı olabilir. | Değiştirilme tarihi en yeni olan kopyayı. |
 | **Benzer fotoğraf** | Görüntünün yapısı ve renkleri. Aynı karenin farklı çözünürlük ve biçimdeki sürümleri de eşleşebilir. | Önce piksel sayısı en yüksek kopyayı. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme tarihi değerlendirilir. |
+| **Benzer GIF / video** | Süre ve beş örnek kare. Bir hareketli GIF ile MP4 de eşleşebilir. Ses ve diğer kareler farklı olabilir. | Bu grupları elle incelemeye bırakır. |
 
-**Fotoğraf Benzerliği** kaydırıcısı `%10–%100` aralığında çalışır ve `%90` ile açılır. `%100` yalnızca birebir grupları gösterir. Eşiği düşürdükçe birbirine daha az benzeyen fotoğraflar da sonuçlara girebilir. İlk görsel karşılaştırmadan sonra eşik değişince gruplar bellekteki izlerden yeniden kurulur ve önceki işaretler temizlenir. Videolar için birebir eşleşme kullanılır.
+**Medya Benzerliği** kaydırıcısı `%10–%100` aralığında çalışır ve `%90` ile açılır. `%100` yalnızca birebir grupları gösterir. Eşiği düşürdükçe birbirine daha az benzeyen fotoğraflar da sonuçlara girebilir. İlk görsel karşılaştırmadan sonra eşik değişince gruplar bellekteki izlerden yeniden kurulur ve önceki işaretler temizlenir.
+
+### Kesintiden sonra devam
+
+Her taramada klasörler tekrar listelenir. VoidSweep tamamlanan SHA-256 özetlerini ve görsel izleri Mac’te saklar. Aynı dosya değişmediyse ilgili analizi yeniden kullanır. Uygulamayı yeniden açınca **Klasörleri Geri Getir** ile son kaynakları ve eşiği yükle. Ağ paylaşımını yeniden bağladıktan ve klasörleri kontrol ettikten sonra **Tara** ile devam et. Seçimler ve taşıma işaretleri geri yüklenmez. **Klasörleri Unut** son kaynak listesini ve eşiği siler, yerel indeksi korur.
 
 ## İnceleme ve toplu seçim
 
 1. **Klasör Ekle** ile bir veya birden çok kaynak seç, ardından **Tara**. Ayrı klasörlerdeki kopyalar aynı grupta buluşabilir.
 2. Bir satırı seçerek teknik bilgileri aç. Gömülü veriler varsa fotoğrafta çekim tarihi ve kamera, videoda süre, kare hızı ve kodek de görünür. <kbd>Space</kbd> Quick Look’u açar. <kbd>Shift</kbd> aralık seçer, <kbd>⌘</kbd> tek tek satır ekler.
-3. **Otomatik İşaretle** tek tıklamayla bütün gruplarda birer kopya bırakır. Bir grubun kararını **Bu Kopyayı Koru** ile değiştirebilirsin. Dosya taşıma ancak **İşaretlileri Taşı** penceresinde **Taşı** dediğinde başlar.
+3. **Otomatik İşaretle** birebir ve benzer fotoğraf gruplarında birer kopya bırakır. Benzer GIF ve video gruplarını Quick Look ile inceleyip elle işaretle. Bir grubun kararını **Bu Kopyayı Koru** ile değiştirebilirsin. Dosya taşıma ancak **İşaretlileri Taşı** penceresinde **Taşı** dediğinde başlar.
 
 ## NAS ve geri alma
 
@@ -51,7 +57,7 @@ SMB veya NFS paylaşımını önce macOS’a bağla. Ardından Finder’da görd
 
 **Taşıma Geçmişi → Geri Al**, uygulamayı kapatıp açtıktan sonra da dosyayı özgün yoluna döndürebilir. O yolda başka bir dosya varsa mevcut dosya korunur ve işlem kaydı yeniden denemek için kalır. Ağda geri alma için paylaşımın aynı yola bağlı olması ve taşınan dosyanın hâlâ hedefte bulunması gerekir.
 
-Taşıma ve geri alma gerçek bir SMB paylaşımında denendi. NFS, bağlantı kesintisi ve yaklaşık 150 GB arşiv ölçümü için güncel durum [doğrulama kaydında](obsidian/Validation.md).
+Taşıma ve geri alma gerçek bir SMB paylaşımında denendi. NFS, bağlantı kesintisi ve arşiv ölçümleri için güncel durum [doğrulama kaydında](obsidian/Validation.md).
 
 ## Derle ve çalıştır
 
@@ -72,7 +78,11 @@ swift test --disable-xctest --no-parallel
 
 ## Proje notları
 
-`obsidian/` klasörünü Obsidian kasası olarak açabilir veya notları GitHub’dan okuyabilirsin. [Dashboard](obsidian/Dashboard.md) güncel duruma, [mimari](obsidian/Architecture.md) tarama ve geri alma akışına, [geliştirme notları](obsidian/Development.md) test ve paketleme ayrıntılarına götürür. [AGENTS.md](AGENTS.md) proje devri için başlangıç noktasıdır.
+`obsidian/` klasörünü Obsidian kasası olarak açabilir veya notları GitHub’dan okuyabilirsin. [Dashboard](obsidian/Dashboard.md) ile başla.
+
+- [Proje hafızası](obsidian/MemoryBank.md) her özelliği ilgili kaynak dosyalarına ve testlerine bağlar.
+- [Durum](obsidian/Status.md) açık işleri, [Doğrulama](obsidian/Validation.md) test sonuçlarını ve ölçüm koşullarını gösterir.
+- [Mimari](obsidian/Architecture.md) tarama ve geri alma akışını, [Geliştirme](obsidian/Development.md) test ve paketleme adımlarını anlatır. Katkı öncesinde [AGENTS.md](AGENTS.md) dosyasını oku.
 
 ## Lisans ve geliştirici
 

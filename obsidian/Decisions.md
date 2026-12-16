@@ -2,6 +2,14 @@
 
 [Dashboard](Dashboard.md) · Güncel davranış için [Ürün](Product.md) ve [Mimari](Architecture.md)
 
+## Yerel analiz indeksi ve hareketli medya · 2026-12-17
+
+Kullanıcı geniş donanım desteği, yarım kalan analizleri yeniden kullanma, uyarlanabilir paralellik ve GIF/video benzerliği istedi. Yapay zekâ bu aşamada kapsam dışında. Swift görev grupları, Accelerate, Image I/O ve AVFoundation ile cihaz üzerinde çalışıyoruz. Sabit bir Mac modeline veya bellek miktarına bağlı ayar yok.
+
+Dosya sistemi her taramada değişmiş olabilir. Bu yüzden klasörler tekrar listelenir ve yalnızca kimliği doğrulanan dosyanın tamamlanmış hesabı SQLite üzerinden kullanılır. Kullanıcı son kaynakları geri yükleyip taramayı başlatır. Seçimler, işaretler ve geri alma günlüğü analiz indeksinden bağımsızdır.
+
+Aynı konumlardaki beş karenin benzerliği tüm videonun ve sesin eşit olduğunu göstermez. Benzer hareketli medya grupları elle incelenir. %100 eşiği yalnız boyut ve SHA-256 eşleşmesine ayrılmıştır.
+
 ## SMB üzerinde fotoğraf okuma · 2026-12-16
 
 Synology DS223 üzerinde Image I/O'nun URL tabanlı kaynağı açıldığında aynı dosyanın SMB üzerinden bildirilen `ctime` değeri değişti. Bu yüzden her görsel aday değişmiş sayıldı. Fotoğraf izi ve öznitelikleri için doğrulanmış salt okunur dosya tanıtıcısına bağlı bir `CGDataProvider` kullanıyoruz. Böylece `ctime` denetimi korunuyor ve dosyanın tamamını belleğe alma zorunluluğu oluşmuyor. [Gerçek paylaşım sonuçları](Validation.md)
