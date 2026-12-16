@@ -7,6 +7,10 @@ struct SweepWindow: View {
     @ViewState private var model = SweepModel()
     @ViewState private var quickLookURL: URL?
     @ViewState private var showsIssues = false
+    @ViewState private var showsCleanup = false
+    @ViewState private var showsHistory = false
+    @ViewState private var showsCleanupIssues = false
+    @AppStorage("nasCleanupDestination") private var nasDestination = NASCleanupDestination.synologyRecycle
 
     var body: some View {
         HSplitView {
@@ -24,14 +28,19 @@ struct SweepWindow: View {
             ToolbarItem(placement: .navigation) {
                 Button("Klasör Ekle", systemImage: "folder.badge.plus", action: model.chooseFolders)
                     .keyboardShortcut("o", modifiers: .command)
-                    .disabled(model.isScanning)
+                    .disabled(model.isBusy)
             }
             ToolbarItemGroup {
                 Button("Quick Look", systemImage: "eye") {
                     quickLookURL = model.focusedFile?.url
                 }
                 .keyboardShortcut(.space, modifiers: [])
-                .disabled(model.focusedFile == nil)
+                .disabled(model.focusedFile == nil || model.cleanupActivity != nil)
+
+                Button("Taşıma Geçmişi", systemImage: "clock.arrow.circlepath") {
+                    showsHistory = true
+                }
+                .disabled(model.isScanning)
 
                 if model.isScanning {
                     Button("İptal Et", role: .cancel, action: model.cancelScan)
@@ -46,8 +55,26 @@ struct SweepWindow: View {
         .quickLookPreview($quickLookURL)
         .sheet(isPresented: $showsIssues) {
             if let report = model.report {
-                issueSheet(report)
+                issueSheet(
+                    title: "Okuma Sorunları",
+                    issues: report.issues,
+                    total: report.issueCount,
+                    dismiss: { showsIssues = false }
+                )
             }
+        }
+        .sheet(isPresented: $showsCleanup) {
+            cleanupConfirmation
+        }
+        .sheet(isPresented: $showsHistory) {
+            cleanupHistory
+                .task { await model.loadHistory() }
+        }
+        .sheet(isPresented: $showsCleanupIssues) {
+            issueSheet(
+                title: "Dosya İşlemi Sorunları", issues: model.cleanupIssues,
+                total: model.cleanupIssues.count, dismiss: { showsCleanupIssues = false }
+            )
         }
     }
 
@@ -76,7 +103,7 @@ struct SweepWindow: View {
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.borderless)
-                        .disabled(model.isScanning)
+                        .disabled(model.isBusy)
                         .help("Klasörü listeden çıkar")
                         .accessibilityLabel("Klasörü listeden çıkar")
                     }
@@ -86,7 +113,7 @@ struct SweepWindow: View {
 
                 Button("Klasör Ekle", systemImage: "plus", action: model.chooseFolders)
                     .buttonStyle(.borderless)
-                    .disabled(model.isScanning)
+                    .disabled(model.isBusy)
                     .padding(.vertical, 4)
             }
         }
@@ -132,6 +159,9 @@ struct SweepWindow: View {
                 } else {
                     Button("Tara", action: model.startScan)
                 }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                cleanupFeedback
             }
         }
     }
@@ -234,6 +264,7 @@ struct SweepWindow: View {
 
     private func summary(_ report: ScanReport) -> some View {
         VStack(alignment: .leading, spacing: 7) {
+            cleanupFeedback
             if let status = model.status {
                 Text(status)
                     .font(.caption)
@@ -255,11 +286,20 @@ struct SweepWindow: View {
             }
             if !report.groups.isEmpty {
                 HStack {
-                    Button("Seçileni İşaretle", systemImage: "checkmark.circle", action: model.markSelection)
-                        .keyboardShortcut("m", modifiers: [.command, .shift])
-                    Button("İşareti Kaldır", action: model.unmarkSelection)
+                    Group {
+                        Button("Seçileni İşaretle", systemImage: "checkmark.circle", action: model.markSelection)
+                            .keyboardShortcut("m", modifiers: [.command, .shift])
+                        Button("İşareti Kaldır", action: model.unmarkSelection)
+                    }
+                    .disabled(model.selection.isEmpty || model.isBusy)
+                    Spacer(minLength: 4)
+                    Button("İşaretlileri Taşı", systemImage: "trash") {
+                        quickLookURL = nil
+                        showsCleanup = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!model.canMove)
                 }
-                .disabled(model.selection.isEmpty)
             }
         }
         .padding(12)
@@ -301,15 +341,116 @@ struct SweepWindow: View {
         .background(.background)
     }
 
-    private func issueSheet(_ report: ScanReport) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Okuma Sorunları")
+    @ViewBuilder
+    private var cleanupFeedback: some View {
+        if let activity = model.cleanupActivity {
+            ProgressView(activity.title)
+                .controlSize(.small)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 6)
+        } else if let status = model.cleanupStatus {
+            HStack {
+                Text(status)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if !model.cleanupIssues.isEmpty {
+                    Button("Ayrıntılar", systemImage: "exclamationmark.triangle") {
+                        showsCleanupIssues = true
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            .font(.caption)
+            .padding(.vertical, 6)
+        }
+    }
+
+    private var cleanupConfirmation: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("\(model.review.marked.count.formatted()) işaretli dosya taşınsın mı?")
                 .font(.title2.weight(.semibold))
-            if report.issues.count < report.issueCount {
-                Text("İlk \(report.issues.count.formatted()) kayıt gösteriliyor.")
+            Text("Yerel dosyalar Mac’in Çöp Sepeti’ne gider. Her iki konum için Taşıma Geçmişi’nden geri alabilirsin.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Picker("NAS hedefi", selection: $nasDestination) {
+                ForEach(NASCleanupDestination.allCases) { destination in
+                    Text(destination.title).tag(destination)
+                }
+            }
+            Text(nasDestination == .synologyRecycle
+                 ? "Paylaşımda #recycle açık ve bu bağlantıdan yazılabilir olmalı."
+                 : "Dosyalar seçili NAS klasöründeki .VoidSweep-Quarantine klasörüne taşınır.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Vazgeç") { showsCleanup = false }
+                    .keyboardShortcut(.cancelAction)
+                Button("Taşı") {
+                    showsCleanup = false
+                    model.moveMarked(to: nasDestination)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!model.canMove)
+            }
+        }
+        .padding(22)
+        .frame(width: 450)
+    }
+
+    private var cleanupHistory: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Taşıma Geçmişi")
+                .font(.title2.weight(.semibold))
+
+            if let error = model.historyError {
+                Text(error)
+                    .foregroundStyle(.secondary)
+            } else if model.history.isEmpty {
+                ContentUnavailableView("Geri alınacak taşıma yok", systemImage: "clock.arrow.circlepath")
+            } else {
+                List(model.history) { batch in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(batch.date.formatted(date: .abbreviated, time: .standard))
+                            Text("\(batch.remainingCount.formatted()) dosya")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Geri Al", systemImage: "arrow.uturn.backward") {
+                            quickLookURL = nil
+                            showsHistory = false
+                            model.undo(batch)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(model.isBusy)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .listStyle(.inset)
+            }
+
+            Button("Kapat") { showsHistory = false }
+                .keyboardShortcut(.cancelAction)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(18)
+        .frame(width: 475, height: 330)
+    }
+
+    private func issueSheet(
+        title: String, issues: [ScanIssue], total: Int, dismiss: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.title2.weight(.semibold))
+            if issues.count < total {
+                Text("İlk \(issues.count.formatted()) kayıt gösteriliyor.")
                     .foregroundStyle(.secondary)
             }
-            List(report.issues) { issue in
+            List(issues) { issue in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(issue.url.path(percentEncoded: false))
                         .textSelection(.enabled)
@@ -318,7 +459,7 @@ struct SweepWindow: View {
                 }
                 .padding(.vertical, 4)
             }
-            Button("Kapat") { showsIssues = false }
+            Button("Kapat", action: dismiss)
                 .keyboardShortcut(.defaultAction)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }

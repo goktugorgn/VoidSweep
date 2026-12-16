@@ -4,19 +4,26 @@
 
 VoidSweep, Mac’te veya bir NAS paylaşımında seçilen klasörlerdeki fotoğraf kopyalarını incelemek için tasarlandı. Tipik kullanımda bir NAS alt klasörü tek başına taranır. Aynı oturuma birkaç kaynak eklendiğinde tarama o kaynakların birleşiminde eşleşme arar.
 
-## İlk çalışan sürüm
+## Tarama ve temizlik
 
 1. SMB/NFS paylaşımı gerekiyorsa macOS ile bağla. VoidSweep’te standart klasör seçicisinden yerel veya bağlı klasörleri ekle.
 2. **Tara** ile alt klasörleri de içeren bir oturum başlat. Arayüz, keşif ve karşılaştırma aşamalarını gösterir. Okuma sorunları sonuçlardan incelenebilir.
 3. Sonuç listesindeki grupları incele. Tek satır seçimi sağ panelde fotoğrafı, dosya yolunu, boyutu ve değiştirme tarihini gösterir. `Space` ya da çift tıklama Quick Look’u açar.
 4. `Shift` ile aralık, `⌘` ile ayrı satırlar seç. **Seçileni İşaretle** ile birden çok adayı işaretle. Her grupta en az bir işaretsiz dosya kalır.
 5. Gerekirse **İşareti Kaldır** ile inceleme kararını değiştir. **Finder’da Göster** seçili dosyayı Finder’da bulur.
+6. **İşaretlileri Taşı** ile onay ekranını aç. Yerel dosyalar Mac Çöp Sepeti’ne gider. NAS hedefi olarak **Synology Çöp Kutusu** veya **VoidSweep ayırma klasörü** seçilebilir.
+7. **Taşıma Geçmişi → Geri Al** ile bir işlemin dosyalarını özgün konumlarına döndür. Özgün konum doluysa mevcut dosya korunur ve ilgili geri alma kaydı tekrar denemek için geçmişte kalır.
 
-Önizleme seçimi ile işaretler ayrı durumlardır. Kaynak değişikliği ve yeni tarama önceki inceleme oturumunu sıfırlar. Kaynaklar ve işaretler uygulama kapatılınca oturumla birlikte sona erer.
+Önizleme seçimi ile işaretler ayrı durumlardır. Kaynak değişikliği ve yeni tarama önceki inceleme oturumunu sıfırlar. Taşıma Geçmişi, uygulama yeniden açıldığında da korunur.
+
+Synology seçeneği, bağlı paylaşımın kökündeki yazılabilir `#recycle` klasörünü kullanır. VoidSweep dosyayı doğrudan `#recycle/VoidSweep/` altına taşır ve özgün yolu kendi geri alma kaydında tutar. DSM’de paylaşımın Çöp Kutusu kapalıysa veya bağlanan hesabın izni yoksa dosyanın özgün konumu korunur. Kurulum, paylaşım ayarına bağlı olarak yönetici izni gerektirebilir. [Synology DSM geri alma belgeleri](https://kb.synology.com/en-af/DSM/tutorial/How_do_I_restore_files_deleted_from_Synology_NAS)
+
+İsteğe bağlı ayırma klasörü, seçilen ağ kökünde `.VoidSweep-Quarantine` adıyla oluşturulur. Seçilen kökün altında ayrı bir ağ paylaşımı bağlandıysa o paylaşımın kökü kullanılır. İki hedef de aynı ağ paylaşımında saklama alanı kullanır. Geri alma, dosya kayıtlı hedefte erişilebilir olduğu sürece mümkündür.
+
+Tarama sonrasında değişen fotoğraflar, korunacak kopyası artık bulunamayan gruplar ve aynı adlı MOV/MP4, XMP veya AAE eşlikçisi bulunan fotoğraflar taşıma sırasında sorun olarak gösterilir. Başarılı dosyalar geçmişe girer ve işaretli kalanlar sonuçlarda ayrı incelenebilir.
 
 ## Açık ürün kararları
 
-- Temizlik için Mac’te sistem Çöp Sepeti, NAS’ta aynı paylaşım içinde ayırma klasörü ve orijinal konuma geri alma önerildi. Uygulamaya dosya taşıma eklenmeden önce bu akışı ve NAS izinlerini doğrula. Ayırma klasörü boşaltılana kadar disk kullanımı devam eder.
 - Aynı boyutta fotoğrafları değil, aynı dosya içeriğini eşleştirmek ilk hedef. Yeniden kodlanmış, kırpılmış ve metadata’sı düzenlenmiş fotoğraflar için görsel benzerlik ayrı bir sonraki çalışma.
-- Live Photo’nun video bileşeni ve RAW yanında bulunan XMP gibi yan dosyalar, taşıma iş akışı tasarlanırken ele alınacak. Fotoğraf önizleme desteği macOS’un ilgili biçim ve RAW desteğine bağlı.
+- Live Photo ve RAW eşlikçilerinin birlikte taşınabilmesi ileride değerlendirilecek. Şimdiki iş akışı, eşlikçili öğeleri kullanıcı incelemesine bırakıyor. Fotoğraf önizleme desteği macOS’un ilgili biçim ve RAW desteğine bağlı.
 - Daha sonra değerlendirilecek başlıklar, hatırlanan kaynaklar ve tarama oturumları, korunan kaynak klasör ve Apple Photos arşivi.

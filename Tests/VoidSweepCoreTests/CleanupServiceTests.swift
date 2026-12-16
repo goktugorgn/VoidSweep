@@ -1,0 +1,162 @@
+import Foundation
+import Testing
+@testable import VoidSweepCore
+
+@Test func usesSynologyRecycleAndCanRetryUndoAfterAnOccupiedPath() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let recycle = try fixture.directory("share/#recycle")
+    let keeper = try fixture.write("share/Photos/a.png", bytes: Data([1, 2, 3]))
+    let selected = try fixture.write("share/Photos/b.png", bytes: Data([1, 2, 3]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let share = photos.deletingLastPathComponent()
+    let service = networkService(fixture, share: share)
+
+    let move = try await service.moveMarked([selected], in: report.groups, nasDestination: .synologyRecycle)
+    #expect(move.completed == [selected])
+    #expect(move.issues.isEmpty)
+    #expect(try exists(keeper))
+    #expect(try !exists(selected))
+    #expect(!(try exists(photos.appending(path: CleanupLocations.holdingName))))
+    let stored = try #require(try storedPhotos(in: recycle).first)
+    #expect(try Data(contentsOf: stored) == Data([1, 2, 3]))
+    #expect(try ExactDuplicateScanner().scan(roots: [share, recycle]).photoCount == 1)
+
+    // A new instance reads the persistent record and must never overwrite the replacement.
+    let restarted = networkService(fixture, share: share)
+    let batch = try #require(try await restarted.history().first)
+    try Data([7]).write(to: selected)
+    let blocked = try await restarted.undo(batchID: batch.id)
+    #expect(blocked.completed.isEmpty)
+    #expect(blocked.issues.count == 1)
+    #expect(try Data(contentsOf: selected) == Data([7]))
+    #expect(try exists(stored))
+    #expect(try await restarted.history().count == 1)
+
+    try FileManager.default.removeItem(at: selected)
+    let undo = try await restarted.undo(batchID: batch.id)
+    #expect(undo.completed == [selected])
+    #expect(undo.issues.isEmpty)
+    #expect(try Data(contentsOf: selected) == Data([1, 2, 3]))
+    #expect(try !exists(stored))
+    #expect(try await restarted.history().isEmpty)
+}
+
+@Test func missingSynologyRecycleLeavesFilesAndOptionalHoldingFolderRemainsAvailable() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let share = photos.deletingLastPathComponent()
+    try fixture.write("share/Photos/a.jpg", bytes: Data([2, 3]))
+    let selected = try fixture.write("share/Photos/b.jpg", bytes: Data([2, 3]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let service = networkService(fixture, share: share)
+
+    let blocked = try await service.moveMarked([selected], in: report.groups, nasDestination: .synologyRecycle)
+    #expect(blocked.completed.isEmpty)
+    #expect(blocked.issues.count == 1)
+    #expect(try exists(selected))
+    #expect(try !exists(share.appending(path: "#recycle")))
+
+    let move = try await service.moveMarked([selected], in: report.groups, nasDestination: .holdingFolder)
+    let holding = photos.appending(path: CleanupLocations.holdingName)
+    #expect(move.completed == [selected])
+    #expect(try storedPhotos(in: holding).count == 1)
+    #expect(try ExactDuplicateScanner().scan(roots: [photos, holding]).photoCount == 1)
+    let batch = try #require(try await service.history().first)
+    #expect(try await service.undo(batchID: batch.id).completed == [selected])
+    #expect(try exists(selected))
+}
+
+@Test func skipsChangedFilesAndSidecarsWhileMovingTheRestOfTheBatch() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let share = photos.deletingLastPathComponent()
+    let keeper = try fixture.write("share/Photos/a.heic", bytes: Data([1, 2]))
+    let candidate = try fixture.write("share/Photos/b.heic", bytes: Data([1, 2]))
+    let changed = try fixture.write("share/Photos/c.heic", bytes: Data([1, 2]))
+    let paired = try fixture.write("share/Photos/d.heic", bytes: Data([1, 2]))
+    try fixture.write("share/Photos/D.MOV", bytes: Data([5]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    try Data([3, 4]).write(to: changed, options: [.atomic])
+    let service = networkService(fixture, share: share)
+
+    let outcome = try await service.moveMarked(
+        [candidate, changed, paired], in: report.groups, nasDestination: .holdingFolder
+    )
+
+    #expect(outcome.completed == [candidate])
+    #expect(Set(outcome.issues.map(\.url)) == [changed, paired])
+    #expect(try exists(keeper))
+    #expect(try Data(contentsOf: changed) == Data([3, 4]))
+    #expect(try exists(paired))
+    #expect(try await service.history().first?.remainingCount == 1)
+}
+
+@Test func aDisappearedKeeperPreventsMovingTheRemainingCopy() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let keeper = try fixture.write("share/Photos/a.jpeg", bytes: Data([8, 9]))
+    let selected = try fixture.write("share/Photos/b.jpeg", bytes: Data([8, 9]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    try FileManager.default.removeItem(at: keeper)
+    let service = networkService(fixture, share: photos.deletingLastPathComponent())
+
+    let outcome = try await service.moveMarked([selected], in: report.groups, nasDestination: .holdingFolder)
+
+    #expect(outcome.completed.isEmpty)
+    #expect(outcome.issues.count == 1)
+    #expect(try exists(selected))
+    #expect(try await service.history().isEmpty)
+}
+
+@Test func aRecordedNetworkMoveCanBeUndoneAfterAnInterruptedBatch() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let holding = try fixture.directory("share/Photos/.VoidSweep-Quarantine/synthetic")
+    let share = photos.deletingLastPathComponent()
+    let original = try fixture.write("share/Photos/original.jpg", bytes: Data([1, 9]))
+    let destination = holding.appending(path: original.lastPathComponent)
+    let entry = CleanupEntry(
+        id: UUID(), batchID: UUID(), date: .now, original: original,
+        volume: fixtureVolume(share), snapshot: try FileSnapshot(url: original), destination: destination
+    )
+    let journal = CleanupJournal(directory: fixture.root.appending(path: "journal", directoryHint: .isDirectory))
+    try journal.withLock { try journal.save(entry) }
+    try CleanupLocations.move(original, to: destination)
+
+    let restarted = networkService(fixture, share: share)
+    let result = try await restarted.undo(batchID: entry.batchID)
+
+    #expect(result.completed == [original])
+    #expect(try Data(contentsOf: original) == Data([1, 9]))
+    #expect(try await restarted.history().isEmpty)
+}
+
+private func fixtureVolume(_ share: URL) -> MountedVolume {
+    MountedVolume(root: share, source: "fixture:/share", fileSystem: "smbfs", isLocal: false, volumeUUID: nil)
+}
+
+private func networkService(_ fixture: ScanFixture, share: URL) -> CleanupService {
+    return CleanupService(
+        journalDirectory: fixture.root.appending(path: "journal", directoryHint: .isDirectory),
+        volumeAt: { _ in fixtureVolume(share) },
+        trash: { url in
+            Issue.record("Unexpected local Trash call for \(url.lastPathComponent)")
+            return nil
+        }
+    )
+}
+
+private func storedPhotos(in folder: URL) throws -> [URL] {
+    let entries = try #require(FileManager.default.enumerator(
+        at: folder, includingPropertiesForKeys: nil
+    ))
+    return entries.compactMap { $0 as? URL }.filter {
+        ["png", "jpg", "heic"].contains($0.pathExtension)
+    }
+}

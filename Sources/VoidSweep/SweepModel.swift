@@ -12,10 +12,18 @@ final class SweepModel {
     private(set) var isCancelling = false
     private(set) var status: String?
     private(set) var review = ReviewMarks(groups: [])
+    private(set) var cleanupStatus: String?
+    private(set) var cleanupIssues: [ScanIssue] = []
+    private(set) var history: [CleanupBatch] = []
+    private(set) var historyError: String?
+    private(set) var cleanupActivity: CleanupActivity?
     var selection: Set<URL> = []
 
     @ObservationIgnored private var worker: Task<ScanReport, Error>?
     @ObservationIgnored private var activeScan: UUID?
+    @ObservationIgnored private let cleanup = CleanupService()
+    private var scanReport: ScanReport?
+    private var movedFromScan: Set<URL> = []
     private var filesByID: [URL: PhotoFile] = [:]
     private var resultOrder: [URL: Int] = [:]
 
@@ -26,9 +34,12 @@ final class SweepModel {
         return filesByID[id]
     }
 
-    var canStart: Bool { !sources.isEmpty && !isScanning }
+    var isBusy: Bool { isScanning || cleanupActivity != nil }
+    var canStart: Bool { !sources.isEmpty && !isBusy }
+    var canMove: Bool { !review.marked.isEmpty && !isBusy }
 
     func chooseFolders() {
+        guard !isBusy else { return }
         let panel = NSOpenPanel()
         panel.title = "Tarama klasörlerini seç"
         panel.prompt = "Klasör Ekle"
@@ -49,7 +60,7 @@ final class SweepModel {
     }
 
     func removeSource(_ source: URL) {
-        guard !isScanning else { return }
+        guard !isBusy else { return }
         sources.removeAll { $0 == source }
         clearResults()
     }
@@ -88,6 +99,7 @@ final class SweepModel {
 
             switch outcome {
             case .success(let report):
+                self.scanReport = report
                 self.show(report)
             case .failure(let error):
                 self.status = error.localizedDescription
@@ -102,6 +114,7 @@ final class SweepModel {
     }
 
     func markSelection() {
+        guard !isBusy else { return }
         let keptCount = review.mark(selection)
         status = keptCount > 0
             ? "Her grupta en az bir dosya işaretsiz bırakıldı."
@@ -109,12 +122,79 @@ final class SweepModel {
     }
 
     func unmarkSelection() {
+        guard !isBusy else { return }
         review.unmark(selection)
         status = nil
     }
 
+    func moveMarked(to destination: NASCleanupDestination) {
+        guard canMove, let report else { return }
+        let marked = review.marked
+        runCleanup(.moving) { cleanup in
+            try await cleanup.moveMarked(marked, in: report.groups, nasDestination: destination)
+        }
+    }
+
+    func undo(_ batch: CleanupBatch) {
+        guard !isBusy else { return }
+        runCleanup(.undoing) { cleanup in
+            try await cleanup.undo(batchID: batch.id)
+        }
+    }
+
+    func loadHistory() async {
+        do {
+            history = try await cleanup.history()
+            historyError = nil
+        } catch {
+            historyError = error.localizedDescription
+        }
+    }
+
+    private func runCleanup(
+        _ activity: CleanupActivity,
+        operation: @escaping (CleanupService) async throws -> CleanupResult
+    ) {
+        cleanupActivity = activity
+        cleanupStatus = nil
+        cleanupIssues = []
+        Task { @MainActor in
+            defer { cleanupActivity = nil }
+            do {
+                let result = try await operation(cleanup)
+                applyCleanup(result, activity: activity)
+            } catch {
+                cleanupStatus = error.localizedDescription
+            }
+            await loadHistory()
+        }
+    }
+
+    private func applyCleanup(_ result: CleanupResult, activity: CleanupActivity) {
+        let needsRescan = activity == .undoing && scanReport != nil
+            && !result.completed.isSubset(of: movedFromScan)
+        if !result.completed.isEmpty {
+            switch activity {
+            case .moving:
+                movedFromScan.formUnion(result.completed)
+            case .undoing:
+                movedFromScan.subtract(result.completed)
+                scanReport = scanReport?.refreshingFiles(from: result)
+            }
+            if let scanReport {
+                show(scanReport.excluding(movedFromScan), keepingReview: true)
+            }
+        }
+        cleanupIssues = result.issues
+        let count = result.completed.count.formatted()
+        let action = activity == .moving ? "taşındı" : "geri alındı"
+        let failure = cleanupIssues.isEmpty ? "" : " · \(cleanupIssues.count.formatted()) sorun"
+        let rescan = needsRescan ? " · Sonuçları güncellemek için yeniden tara" : ""
+        cleanupStatus = "\(count) dosya \(action)\(failure)\(rescan)"
+    }
+
     private func addSources(_ urls: [URL]) {
-        guard !isScanning else { return }
+        guard !isBusy else { return }
         var existing = Set(sources)
         let additions = urls.map(\.standardizedFileURL).filter { existing.insert($0).inserted }
         guard !additions.isEmpty else { return }
@@ -122,21 +202,40 @@ final class SweepModel {
         clearResults()
     }
 
-    private func show(_ report: ScanReport) {
+    private func show(_ report: ScanReport, keepingReview: Bool = false) {
+        let previousMarks = keepingReview ? review.marked : []
         self.report = report
         review = ReviewMarks(groups: report.groups)
+        review.mark(previousMarks)
         let files = report.groups.flatMap(\.files)
         filesByID = Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0) })
         resultOrder = Dictionary(uniqueKeysWithValues: files.enumerated().map { ($0.element.id, $0.offset) })
-        if let firstResult = files.first { selection = [firstResult.id] }
+        selection.formIntersection(filesByID.keys)
+        if selection.isEmpty, let firstResult = files.first { selection = [firstResult.id] }
     }
 
     private func clearResults() {
         report = nil
+        scanReport = nil
+        movedFromScan = []
         status = nil
+        cleanupStatus = nil
+        cleanupIssues = []
         review = ReviewMarks(groups: [])
         selection = []
         filesByID = [:]
         resultOrder = [:]
+    }
+}
+
+enum CleanupActivity {
+    case moving
+    case undoing
+
+    var title: String {
+        switch self {
+        case .moving: "Dosyalar taşınıyor…"
+        case .undoing: "Dosyalar geri alınıyor…"
+        }
     }
 }

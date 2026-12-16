@@ -37,6 +37,7 @@ public struct ExactDuplicateScanner: Sendable {
                 continue
             }
 
+            guard !CleanupLocations.containsHoldingFolder(root) else { continue }
             guard let entries = FileManager.default.enumerator(
                 at: root,
                 includingPropertiesForKeys: keys,
@@ -52,6 +53,10 @@ public struct ExactDuplicateScanner: Sendable {
 
             for case let url as URL in entries {
                 try Task.checkCancellation()
+                if CleanupLocations.isHoldingFolder(url.lastPathComponent) {
+                    entries.skipDescendants()
+                    continue
+                }
                 guard ImageTypes.accepts(url) else { continue }
 
                 do {
@@ -62,7 +67,7 @@ public struct ExactDuplicateScanner: Sendable {
                         continue
                     }
 
-                    let file = Candidate(url: url.standardizedFileURL, byteCount: Int64(size))
+                    let file = Candidate(url: url.standardizedFileURL, root: root, byteCount: Int64(size))
                     candidatesBySize[file.byteCount, default: []].append(file)
                     progress.send(phase: .discovering, photoCount: visitedFiles.count)
                 } catch {
@@ -127,7 +132,7 @@ public struct ExactDuplicateScanner: Sendable {
         let descriptor = candidate.url.withUnsafeFileSystemRepresentation { path in
             path.map { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) } ?? -1
         }
-        guard descriptor >= 0 else { throw posixReadError() }
+        guard descriptor >= 0 else { throw posixError() }
 
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         defer { try? handle.close() }
@@ -152,14 +157,13 @@ public struct ExactDuplicateScanner: Sendable {
         }
 
         let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-        let date = Date(timeIntervalSince1970: Double(after.modifiedSeconds)
-            + Double(after.modifiedNanoseconds) / 1_000_000_000)
-        return (digest, PhotoFile(url: candidate.url, byteCount: totalRead, modificationDate: date))
+        return (digest, PhotoFile(url: candidate.url, scanRoot: candidate.root, snapshot: after))
     }
 }
 
 private struct Candidate {
     let url: URL
+    let root: URL
     let byteCount: Int64
 }
 
@@ -198,52 +202,12 @@ private struct ProgressReporter {
     }
 }
 
-private struct FileSnapshot: Equatable {
-    let device: dev_t
-    let inode: ino_t
-    let byteCount: Int64
-    let modifiedSeconds: Int
-    let modifiedNanoseconds: Int
-    let changedSeconds: Int
-    let changedNanoseconds: Int
-
-    init(descriptor: Int32) throws {
-        var information = stat()
-        guard fstat(descriptor, &information) == 0 else { throw posixReadError() }
-        try self.init(information)
-    }
-
-    init(url: URL) throws {
-        var information = stat()
-        let result = url.withUnsafeFileSystemRepresentation { path in
-            path.map { lstat($0, &information) } ?? -1
-        }
-        guard result == 0 else { throw posixReadError() }
-        try self.init(information)
-    }
-
-    private init(_ information: stat) throws {
-        guard information.st_mode & S_IFMT == S_IFREG else { throw ReadError.changed }
-        device = information.st_dev
-        inode = information.st_ino
-        byteCount = information.st_size
-        modifiedSeconds = information.st_mtimespec.tv_sec
-        modifiedNanoseconds = information.st_mtimespec.tv_nsec
-        changedSeconds = information.st_ctimespec.tv_sec
-        changedNanoseconds = information.st_ctimespec.tv_nsec
-    }
-}
-
 private enum ReadError: LocalizedError {
     case changed
 
     var errorDescription: String? {
         "Dosya tarama sırasında değişti. Yeniden taramayı deneyin."
     }
-}
-
-private func posixReadError() -> POSIXError {
-    POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
 }
 
 private func pathOrder(_ lhs: URL, _ rhs: URL) -> Bool {

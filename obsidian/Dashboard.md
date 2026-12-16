@@ -6,7 +6,7 @@
 | --- | --- |
 | Hedef arşiv | Yaklaşık 150 GB. Birden çok klasör, JPEG/HEIC ve çeşitli RAW dosyaları. |
 | İlk dönüm noktası | Seçilen klasörleri ve alt klasörleri tara, birebir grupları göster, önizle ve işaretle. |
-| Temizlik | Geri alınabilir taşıma akışı için ürün kararı bekleniyor. |
+| Temizlik | 0.2.0 · Mac Çöp Sepeti, Synology `#recycle` veya isteğe bağlı ayırma klasörü. Taşıma Geçmişi’nden geri alma. |
 | Teknoloji | Swift 6.4, SwiftUI, AppKit, Quick Look, CryptoKit ve Swift Package Manager. |
 
 ## Nereden başlamalı?

@@ -14,6 +14,14 @@ Finder veya macOS ile bağlanan SMB ve NFS paylaşımları, standart klasör se�
 
 Kullanıcı estetik ve yerleşim kararlarını devretti. SwiftUI’de üç bölmeli pencere seçildi. Sonuç listesinin yerel seçimi, kaldırma işaretlerinden ayrı tutuluyor. Quick Look ve Finder işlemleri macOS üzerinden çalışıyor. İlk kabul edilen dönüm noktası tarama ve inceleme. Dosya taşıma, geri alma ve eşlikçi dosya davranışı açık ürün kararı.
 
+## 2026-12-16 · Geri alınabilir taşıma ve NAS hedefi
+
+Kullanıcı, Mac’te Çöp Sepeti ve NAS’ta aynı paylaşımda saklama ile iki tarafta geri alma istedi. Synology DS223 kullandığını ve DSM Çöp Kutusu zaten açıksa bundan yararlanmak istediğini belirtti. Synology `#recycle` varsayılan hedef, ayrı `.VoidSweep-Quarantine` klasörü seçilebilir. Tercih cihazda saklanır.
+
+NAS Çöp Kutusu için mevcut ve erişilebilir `#recycle` altına açık dosya taşıması seçildi. Böylece uygulama saklanan yolu bilir ve DSM’nin silme isteği için nasıl davranacağını varsaymadan geri alabilir. `#recycle` mevcut değilse ya da yazılamıyorsa sorun dosya bazında gösterilir. Uygulamanın kendi dizini `#recycle/VoidSweep` altında açılır.
+
+Geri alma kaydı dosya bazında ve yereldir. Birden çok toplu işlem ayrı ayrı geri alınabilir. Aynı adlı mevcut özgün hedef korunur. Aynı adlı eşlikçi dosyaları olan fotoğraflar, çiftlerin nasıl taşınacağı ayrıca kararlaştırılana kadar işlem sonucunda kullanıcı incelemesine bırakılır.
+
 ## 2026-12-16 · Swift Package Manager ve Obsidian
 
 Boş projede SwiftPM seçildi. Başlangıç makinesinde Swift 6.4.2 ile macOS 27.2 SDK’sı Command Line Tools üzerinden erişilebilir durumdaydı. Swift kaynakları tek yerde kalır. Paket yapısı Xcode’a açılabilir ve yerel paketleme betiği Finder için ad hoc imzalı bir uygulama oluşturur. Dağıtım kimliği ve noter onayı, dağıtım kararı verildiğinde ele alınır.

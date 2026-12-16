@@ -1,6 +1,6 @@
 # VoidSweep
 
-VoidSweep, seçilen Mac veya bağlı SMB/NFS klasörlerindeki birebir fotoğraf kopyalarını incelemek için yerel bir macOS uygulaması. İlk sürüm dosyaları tarar, önizler ve kaldırma adaylarını işaretler.
+VoidSweep, seçilen Mac veya bağlı SMB/NFS klasörlerindeki birebir fotoğraf kopyalarını incelemek için yerel bir macOS uygulaması. Kopyaları tarar, önizler ve işaretlenenleri geri alınabilir şekilde taşır.
 
 ## Çalıştırma
 
@@ -15,6 +15,8 @@ open .build/VoidSweep.app
 Xcode kullanıyorsan paketi `Package.swift` üzerinden açıp `VoidSweep` çalıştırma hedefini seçebilirsin. Finder’dan açılan .app paketi için yukarıdaki paketleme komutunu kullan.
 
 VoidSweep’te **Klasör Ekle** ile kaynakları seç ve **Tara** düğmesine bas. `Shift` ile aralık, `⌘` ile ayrı öğeler seçebilirsin. `Space` Quick Look’u açar. **Seçileni İşaretle** eylemi, önizleme seçiminden bağımsız olarak kaldırma adaylarını işaretler.
+
+**İşaretlileri Taşı** yerel dosyaları Mac Çöp Sepeti’ne gönderir. NAS için mevcut Synology `#recycle` klasörünü veya aynı paylaşımda ayrı bir ayırma klasörünü seçebilirsin. **Taşıma Geçmişi** her iki hedef için de özgün konuma geri alma sunar.
 
 ## Proje hafızası
 

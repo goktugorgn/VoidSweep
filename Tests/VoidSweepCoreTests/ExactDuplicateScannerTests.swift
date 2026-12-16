@@ -80,7 +80,7 @@ import Testing
     #expect(review.marked == Set([first, third]))
 }
 
-private struct ScanFixture {
+struct ScanFixture {
     let root: URL
 
     init() throws {
