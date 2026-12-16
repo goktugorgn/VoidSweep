@@ -4,7 +4,7 @@
 
 ## MIT lisansı · 2026-12-16
 
-Göktuğ Örgün’ün isteğiyle VoidSweep [MIT Lisansı](../LICENSE) ile sunuluyor. Telif bildirimi kaynak deponun kökünde, aynı lisans metni uygulama paketinin kaynaklarında yer alır. [README](../README.md) üzerinde lisans ve yazar rozetleri bulunur.
+Göktuğ Örgün’ün isteğiyle VoidSweep [MIT Lisansı](../LICENSE) ile sunuluyor. Telif bildirimi kaynak deponun kökünde, aynı lisans metni uygulama paketinin kaynaklarında yer alır. [README](../README.md) üzerinde lisans ve geliştirici rozetleri bulunur.
 
 ## 0.4.0 · Görsel benzerlik ve kalite sırası · 2026-12-16
 

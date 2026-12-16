@@ -11,7 +11,7 @@
   <a href="Package.swift"><img src=".github/badges/swift.svg" alt="Swift 6.4"></a>
   <a href="obsidian/Status.md"><img src=".github/badges/release.svg" alt="Sürüm 0.4.0"></a>
   <a href="LICENSE"><img src=".github/badges/license.svg" alt="Lisans MIT"></a>
-  <a href="#lisans-ve-yazar"><img src=".github/badges/author.svg" alt="Yazar Göktuğ Örgün"></a>
+  <a href="#lisans-ve-geliştirici"><img src=".github/badges/developer.svg" alt="Geliştirici Göktuğ Örgün"></a>
 </p>
 
 <p align="center">
@@ -74,6 +74,6 @@ swift test --disable-xctest --no-parallel
 
 `obsidian/` klasörünü Obsidian kasası olarak açabilir veya notları GitHub’dan okuyabilirsin. [Dashboard](obsidian/Dashboard.md) güncel duruma, [mimari](obsidian/Architecture.md) tarama ve geri alma akışına, [geliştirme notları](obsidian/Development.md) test ve paketleme ayrıntılarına götürür. [AGENTS.md](AGENTS.md) proje devri için başlangıç noktasıdır.
 
-## Lisans ve yazar
+## Lisans ve geliştirici
 
 VoidSweep, **Göktuğ Örgün** tarafından geliştiriliyor ve [MIT Lisansı](LICENSE) ile sunuluyor.
