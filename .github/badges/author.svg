@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="147" height="24" viewBox="0 0 147 24" role="img" aria-label="Yazar Göktuğ Örgün">
+  <title>Yazar Göktuğ Örgün</title>
+  <rect width="147" height="24" rx="4" fill="#3D506F"/>
+  <path d="M4 0h43v24H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4Z" fill="#222B3A"/>
+  <g fill="#fff" font-family="Verdana, Arial, sans-serif" font-size="11" text-anchor="middle">
+    <text x="23.5" y="16">Yazar</text>
+    <text x="97" y="16" font-weight="bold">Göktuğ Örgün</text>
+  </g>
+</svg>

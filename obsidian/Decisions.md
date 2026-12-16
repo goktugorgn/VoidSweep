@@ -2,6 +2,10 @@
 
 [Dashboard](Dashboard.md) · Güncel davranış için [Ürün](Product.md) ve [Mimari](Architecture.md)
 
+## MIT lisansı · 2026-12-16
+
+Göktuğ Örgün’ün isteğiyle VoidSweep [MIT Lisansı](../LICENSE) ile sunuluyor. Telif bildirimi kaynak deponun kökünde, aynı lisans metni uygulama paketinin kaynaklarında yer alır. [README](../README.md) üzerinde lisans ve yazar rozetleri bulunur.
+
 ## 0.4.0 · Görsel benzerlik ve kalite sırası · 2026-12-16
 
 Kullanıcı farklı çözünürlük ve biçimdeki aynı fotoğrafları bulmak ve %10–%100 arasında eşik seçmek istedi. %100 bayt düzeyindeki SHA-256 gruplarına ayrıldı. %90, açılıştaki varsayılan görsel eşik. Image I/O ile yönü düzeltilen küçük görseller üzerinden DCT izi ve renk farkı hesaplanıyor. Görsel izler oturumda saklanıyor ve eşik değiştiğinde tekrar kullanılıyor. Benzer gruptaki her varyantın referans dosyaya doğrudan eşleşmesi gerekiyor.

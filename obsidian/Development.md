@@ -27,6 +27,7 @@ Sürüm ve derleme numarası `scripts/Info.plist` içinden gelir. Sürüm deği�
 plutil -lint dist/VoidSweep.app/Contents/Info.plist
 codesign --verify --strict dist/VoidSweep.app
 cmp scripts/VoidSweep.icns dist/VoidSweep.app/Contents/Resources/VoidSweep.icns
+cmp LICENSE dist/VoidSweep.app/Contents/Resources/LICENSE
 /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
   -c 'Print :CFBundleVersion' -c 'Print :LSMinimumSystemVersion' \
   dist/VoidSweep.app/Contents/Info.plist
