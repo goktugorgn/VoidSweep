@@ -4,19 +4,18 @@
 
 ## Son tamamlanan çalışma
 
-- VoidSweep 0.3.1, kullanıcı tarafından verilen `VoidSweep.png` görselini Finder ve Dock uygulama simgesi olarak içeriyor.
-- VoidSweep 0.3.0, birebir fotoğraf ve video kopyalarını tarıyor. Önizlemede çözünürlük, biçim, dosya boyutu, tarih ve eldeki çekim bilgileri var. Videoda süre, kare hızı ve kodek de gösterilir.
-- **Otomatik İşaretle**, her birebir grupta en son değiştirilen dosyayı koruyup diğerlerini işaretler. Tarih de eşitse listedeki ilk dosya korunur. Önceki işaretler geri alınabilir ve **Bu Kopyayı Koru** ile grup kararı değiştirilebilir.
+- VoidSweep 0.4.0, %10–%100 kaydırıcıyla birebir ve görsel olarak benzer fotoğrafları ayrı sonuç gruplarında gösteriyor. %100 bayt düzeyinde karşılaştırma yapıyor. Diğer eşikler tarama oturumundaki görsel iz önbelleğini kullanıyor.
+- **Otomatik İşaretle**, benzer grupta önce piksel sayısına, sonra biçim, bit derinliği ve değiştirilme zamanına göre bir kopyayı koruyor. Birebir gruplarda en son değiştirilen dosya korunuyor. Önceki işaretler geri alınabiliyor ve **Bu Kopyayı Koru** ile grup kararı değiştirilebiliyor.
 - Ağ hedefi aynı paylaşımın mevcut çöp klasörü veya ayrı ayırma klasörü olabilir. Mac dosyaları Çöp Sepeti’ne gider. **Taşıma Geçmişi** özgün konuma geri alma sunar.
-- Yerel, ad hoc imzalı uygulama `.build/VoidSweep.app` konumunda. Kök `AGENTS.md` ve Obsidian dashboard’u devir için başlangıç noktaları.
+- Yerel, ad hoc imzalı release uygulaması `dist/VoidSweep.app` konumunda. Kök `AGENTS.md` ve Obsidian dashboard’u devir için başlangıç noktaları.
 
 ## Doğrulama
 
 | Kontrol | Sonuç |
 | --- | --- |
-| 0.3.1 · uygulama simgesi | `Info.plist` simge kaydı, paket içindeki `VoidSweep.icns` dosyası ve uygulama imzası doğrulandı. |
-| Paket ve araçlar | macOS 27.2.1, Swift 6.4.2, SDK 27.2 ve Command Line Tools ile derlendi. `Info.plist` ve ad hoc imza doğrulandı. |
-| Çekirdek testleri | 13 Swift Testing testi sıralı çalıştırmada geçti. 5.000 grupta otomatik işaretleme, eşit tarih, elle koruma, EXIF ve tek başına video taşıma ile eşlikçisi olan videonun korunması kapsandı. |
+| 0.4.0 · release paketi | macOS 27.2.1, Swift 6.4.2 ve SDK 27.2 ile `dist/` altında derlendi. `Info.plist`, uygulama simgesi ve ad hoc imza doğrulandı. |
+| 0.4.0 · masaüstü arayüzü | İzole release kopyasında sentetik 640 × 480 PNG ve 240 × 180 JPEG, %90’da benzer gruba girdi ve otomatik seçim büyük PNG’yi korudu. %100’de yalnızca iki birebir PNG kaldı. %10’a geçildiğinde benzer grup yeni tarama olmadan döndü. |
+| Çekirdek testleri | 16 Swift Testing testi sıralı çalıştırmada geçti. Görsel eşiğin yanı sıra eşit çözünürlükte kayıpsız biçim tercihi ve geri alınan bir dosyanın önbellekten yeniden gruplanması doğrulandı. |
 | 0.3.0 · medya ve inceleme modeli | Sentetik PNG ve yönü 90° döndürülmüş MOV ile doğru çözünürlük ve video bilgileri okundu. Klasör taraması, otomatik işaretleme, işaretleri geri alma ve korunacak dosyayı değiştirme uygulamanın inceleme modeli üzerinden doğrulandı. |
 | 0.3.0 · masaüstü arayüzü | İzole uygulama penceresinde PNG için 320 × 220, yönü çevrilmiş MOV için 220 × 320, süre, kare hızı ve kodek görüntülendi. Bir tıklamayla her iki eski kopyanın işaretlendiği, işaretlerin geri alındığı ve tek grubun korunan kopyasının değiştirildiği doğrulandı. |
 | Mac Çöp Sepeti | 0.2.0’da test PNG’si gerçek Mac Çöp Sepeti’ne taşındı. Uygulama yeniden açıldıktan sonra dosya içeriği korunarak geri alındı. |

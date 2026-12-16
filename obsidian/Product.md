@@ -7,9 +7,9 @@ VoidSweep, Mac’te veya bir NAS paylaşımında seçilen klasörlerdeki fotoğr
 ## Tarama ve temizlik
 
 1. SMB/NFS paylaşımı gerekiyorsa macOS ile bağla. VoidSweep’te standart klasör seçicisinden yerel veya bağlı klasörleri ekle.
-2. **Tara** ile alt klasörleri de içeren bir oturum başlat. Arayüz, keşif ve karşılaştırma aşamalarını gösterir. Okuma sorunları sonuçlardan incelenebilir.
+2. **Fotoğraf Benzerliği** ayarını %10–%100 aralığında seç ve **Tara** ile alt klasörleri de içeren bir oturum başlat. %100 birebir dosya eşleşmelerini gösterir. Daha düşük eşikler görsel olarak benzer fotoğrafları da gruplar. Varsayılan eşik %90’dır. Arayüz, keşif ve karşılaştırma aşamalarını gösterir. Okuma sorunları sonuçlardan incelenebilir.
 3. Sonuç listesindeki fotoğraf ve video gruplarını incele. Sağ panel çözünürlük, biçim, dosya boyutu, değiştirilme tarihi ve gömülü çekim bilgilerini gösterir. Videoda okunabiliyorsa süre, kare hızı ve kodek de gösterilir. Değiştirilme tarihleri listede dosyalar arasında kıyaslanır. `Space` ya da çift tıklama Quick Look’u açar.
-4. **Otomatik İşaretle** ile tüm gruplarda en son değiştirilen dosyayı koru ve diğerlerini işaretle. Birebir kopyaların çözünürlükleri ve gömülü çekim bilgileri eşittir. Değiştirilme tarihi de eşitse listedeki ilk dosya korunur. **İşaretlemeyi Geri Al** önceki işaretlere dönmeyi sağlar. `Shift`, `⌘` ve **Seçileni İşaretle** ile elle toplu seçim de yapılabilir.
+4. **Otomatik İşaretle** ile her grupta öncelikli dosyayı koru ve diğerlerini işaretle. Benzer grupta piksel sayısı önce gelir. Biçim, bit derinliği ve değiştirilme zamanı eşitlikleri çözer. Birebir grupta en son değiştirilen dosya korunur. Tam eşitlikte sonuç sırası kullanılır. **İşaretlemeyi Geri Al** önceki işaretlere dönmeyi sağlar. `Shift`, `⌘` ve **Seçileni İşaretle** ile elle toplu seçim de yapılabilir.
 5. **Bu Kopyayı Koru** ile bir grupta korunacak dosyayı değiştir ya da **İşareti Kaldır** ile seçili işaretleri temizle. **Finder’da Göster** seçili dosyayı Finder’da bulur.
 6. **İşaretlileri Taşı** ile onay ekranını aç. Yerel dosyalar Mac Çöp Sepeti’ne gider. NAS hedefi olarak **Paylaşımın Çöp Kutusu** veya **VoidSweep ayırma klasörü** seçilebilir.
 7. **Taşıma Geçmişi → Geri Al** ile bir işlemin dosyalarını özgün konumlarına döndür. Özgün konum doluysa mevcut dosya korunur ve ilgili geri alma kaydı tekrar denemek için geçmişte kalır.
@@ -26,6 +26,6 @@ Tarama sonrasında değişen fotoğraflar, korunacak kopyası artık bulunamayan
 
 ## Açık ürün kararları
 
-- Aynı boyutta fotoğrafları değil, aynı dosya içeriğini eşleştirmek ilk hedef. Yeniden kodlanmış, kırpılmış ve metadata’sı düzenlenmiş fotoğraflar için görsel benzerlik ayrı bir sonraki çalışma.
+- Görsel skor, aynı görüntünün farklı çözünürlük ve dosya biçimindeki sürümlerini bulmak için kullanılır. Düşük bir eşik daha geniş adaylar verir. Video eşleşmeleri birebirdir.
 - Live Photo ve RAW eşlikçilerinin birlikte taşınabilmesi ileride değerlendirilecek. Şimdiki iş akışı, eşlikçili öğeleri kullanıcı incelemesine bırakıyor. Fotoğraf önizleme desteği macOS’un ilgili biçim ve RAW desteğine bağlı.
 - Daha sonra değerlendirilecek başlıklar, hatırlanan kaynaklar ve tarama oturumları, korunan kaynak klasör ve Apple Photos arşivi.

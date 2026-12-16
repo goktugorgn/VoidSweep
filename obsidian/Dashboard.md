@@ -5,7 +5,8 @@
 | Başlık | Durum |
 | --- | --- |
 | Hedef arşiv | Yaklaşık 150 GB. Birden çok klasör, JPEG/HEIC ve çeşitli RAW dosyaları. |
-| İnceleme | 0.3.0 · Fotoğraf ve video öznitelikleri, tek tıkla otomatik işaretleme, grupta korunacak dosyayı değiştirme. |
+| İnceleme | 0.4.0 · %10–%100 fotoğraf benzerliği, ayrı birebir ve benzer gruplar, kaliteye göre otomatik işaretleme. |
+| Hazır paket | `dist/VoidSweep.app` · İmzalı yerel release derlemesi. |
 | Temizlik | 0.2.1 · Mac Çöp Sepeti, paylaşımın mevcut çöp klasörü veya isteğe bağlı ayırma klasörü. DS223 üzerindeki SMB taşıma ve geri alma doğrulandı. |
 | Teknoloji | Swift 6.4, SwiftUI, AppKit, Quick Look, CryptoKit ve Swift Package Manager. |
 

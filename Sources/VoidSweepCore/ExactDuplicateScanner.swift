@@ -10,7 +10,7 @@ public struct ExactDuplicateScanner: Sendable {
         excludingRecycleFolder: URL? = nil,
         onProgress: @escaping (ScanProgress) -> Void = { _ in }
     ) throws -> ScanReport {
-        var candidatesBySize: [Int64: [Candidate]] = [:]
+        var candidatesBySize: [Int64: [ScanCandidate]] = [:]
         var visitedFiles: Set<URL> = []
         var issues = IssueLog()
         var progress = ProgressReporter(onProgress)
@@ -69,7 +69,7 @@ public struct ExactDuplicateScanner: Sendable {
                         continue
                     }
 
-                    let file = Candidate(url: url.standardizedFileURL, root: root, kind: kind, byteCount: Int64(size))
+                    let file = ScanCandidate(url: url.standardizedFileURL, root: root, kind: kind, byteCount: Int64(size))
                     candidatesBySize[file.byteCount, default: []].append(file)
                     progress.send(phase: .discovering, mediaCount: visitedFiles.count)
                 } catch {
@@ -125,11 +125,12 @@ public struct ExactDuplicateScanner: Sendable {
         )
         return ScanReport(
             groups: groups, mediaCount: visitedFiles.count,
-            issues: issues.entries, issueCount: issues.count
+            issues: issues.entries, issueCount: issues.count,
+            photos: candidatesBySize.values.flatMap { $0.filter { $0.kind == .photo } }
         )
     }
 
-    private func hash(_ candidate: Candidate) throws -> (String, MediaFile) {
+    private func hash(_ candidate: ScanCandidate) throws -> (String, MediaFile) {
         // O_NOFOLLOW also rejects a symbolic link substituted after enumeration.
         let descriptor = candidate.url.withUnsafeFileSystemRepresentation { path in
             path.map { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) } ?? -1
@@ -161,13 +162,6 @@ public struct ExactDuplicateScanner: Sendable {
         let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
         return (digest, MediaFile(url: candidate.url, scanRoot: candidate.root, kind: candidate.kind, snapshot: after))
     }
-}
-
-private struct Candidate {
-    let url: URL
-    let root: URL
-    let kind: MediaKind
-    let byteCount: Int64
 }
 
 private struct IssueLog {
@@ -213,7 +207,7 @@ private enum ReadError: LocalizedError {
     }
 }
 
-private func pathOrder(_ lhs: URL, _ rhs: URL) -> Bool {
+func pathOrder(_ lhs: URL, _ rhs: URL) -> Bool {
     let left = lhs.path(percentEncoded: false)
     let right = rhs.path(percentEncoded: false)
     let order = left.localizedStandardCompare(right)

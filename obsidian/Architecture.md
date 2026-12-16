@@ -8,6 +8,8 @@
 | --- | --- |
 | `Package.swift` | macOS 27 hedefi, çalıştırılabilir uygulama, çekirdek ve test hedefleri |
 | `Sources/VoidSweepCore/ExactDuplicateScanner.swift` | Klasör keşfi, boyuta göre aday seçimi, SHA-256, sorun ve ilerleme kaydı |
+| `Sources/VoidSweepCore/PhotoFingerprint.swift` | EXIF yönü uygulanmış küçük görsel, algısal piksel izi ve kalite bilgisi |
+| `Sources/VoidSweepCore/PhotoSimilarityIndex.swift` | Oturumluk görsel iz önbelleği ve eşiğe göre referans kopyalar etrafında gruplama |
 | `Sources/VoidSweepCore/ScanModels.swift` | Medya dosyası, eşleşme grubu, sonuç, ilerleme ve dosya sorunları |
 | `Sources/VoidSweepCore/MediaKind.swift` | Fotoğraf ve video türü belirleme |
 | `Sources/VoidSweepCore/MediaDetails.swift` | Image I/O ve AVFoundation ile seçili medyanın teknik bilgileri |
@@ -28,15 +30,22 @@
 
 - Kullanıcının seçtiği klasörler, uygulamanın tarama sınırıdır. Arka plan taraması kökleri standartlaştırır, aynı URL’yi bir kere sayar ve klasörleri alt klasörleriyle dolaşır.
 - Dosyanın uzantısını UTType ve bilinen kamera RAW uzantıları üzerinden değerlendirir. Normal, boş olmayan fotoğraf ve video dosyalarını aday kabul eder. Gizli girişler, paket içi dosyalar, Çöp Sepeti ve ayırma klasörleri ile tarama içinde karşılaşılan sembolik bağlantılar kapsam dışıdır. Ayarlanmış özel NAS çöp klasörü de atlanır. Tarama dosya içeriğine yazmaz.
-- Önce boyutları toplar. Aynı boyuttaki kümelerde her dosyayı bir defada en fazla 1 MiB okuyarak ayrı ayrı hash’ler. Açılan dosyanın ve yoldaki son konumun kimlik, boyut ve zaman bilgileri okuma etrafında doğrulanır. Eşleşme, SHA-256 özeti üzerinden yapılır.
+- Önce boyutları toplar. Aynı boyuttaki kümelerde her dosyayı bir defada en fazla 1 MiB okuyarak ayrı ayrı hash’ler. Açılan dosyanın ve yoldaki son konumun kimlik, boyut ve zaman bilgileri okuma etrafında doğrulanır. Birebir eşleşme SHA-256 özeti üzerinden yapılır. Fotoğraf adayları, görsel taramanın aynı dosya listesini kullanabilmesi için oturumda tutulur.
 - Tamamlanan sonuçlar toplu olarak ana aktöre gelir. İlerleme sınırlandırılmış sıklıkta yayınlanır. Sorun sayısı tam, sorun ayrıntıları en fazla ilk 250 kayıt kadardır. Tek dosya okuma sorunu, diğer kaynaklardaki doğru sonuçların gösterilmesini engellemez.
 - İptal klasör girişleri ve okuma blokları arasında kontrol edilir. İşletim sisteminin beklettiği ağ okuması bitene kadar iptal bekleyebilir. İlk sürümde okuma sıralıdır. Gerçek NAS ölçümü, paralellik veya parça imzasına ihtiyaç olup olmadığını belirleyecek.
 
+## Görsel benzerlik
+
+- Uygulama %100’de yalnızca birebir grupları döndürür. İlk kez daha düşük bir eşik kullanıldığında her fotoğraf temsilcisi için 32 × 32 sRGB örneği, 63 bit DCT izi ve 8 × 8 renk özeti hazırlanır. Birebir grupların içerikleri ortak olduğu için görsel iz için okunabilen tek bir temsilci yeterlidir.
+- Skor, Hamming uzaklığı ve ortalama renk farkını birlikte kullanır. Oran farkı belirgin olan fotoğraflar ayrılır. Görsel skor en fazla %99 olabilir ve karşılaştırma eşiğini belirler.
+- Adaylar kalite sırasıyla ele alınır. Her benzer grup, eşiği doğrudan geçen bir referans fotoğrafın çevresinde oluşturulur. Hamming uzaklığına göre arama, skora ulaşamayacak referansları eler. Bir dosya aynı anda yalnızca bir sonuç grubunda bulunur.
+- Kaydırıcı önbellekteki görsel izleri kullanır. Eşik değiştiğinde önceki işaretler temizlenir. Taşıma ve geri alma, mevcut görsel izlerden grupları günceller.
+
 ## İnceleme ve güvenilirlik
 
-Liste satırlarının kimliği dosya URL’sidir. İnceleme seçimi, işaretleme durumu ve önizleme birbirinden ayrıdır. Tam grubun işaretlenmesi istenirse görüntü sırasındaki ilk işaretsiz öğe korunur. **Otomatik İşaretle**, taramadaki dosya zamanlarını kullanarak her grubu tek geçişte işler. Çözünürlük ve gömülü metadata birebir grupta aynı olduğu için otomatik işaretleme sırasında ağdan yeni metadata okunmaz. **Bu Kopyayı Koru** yalnızca ilgili grubun işaretlerini düzenler.
+Liste satırlarının kimliği dosya URL’sidir. İnceleme seçimi, işaretleme durumu ve önizleme birbirinden ayrıdır. Tam grubun işaretlenmesi istenirse görüntü sırasındaki ilk işaretsiz öğe korunur. **Otomatik İşaretle** benzer grupta önce piksel sayısına, ardından tanınan RAW/kayıpsız biçimlere, bit derinliğine ve değiştirilme zamanına bakar. Birebir grupta değiştirilme zamanı kullanılır. İşaretleme sırasında ağdan yeni bilgi okunmaz. **Bu Kopyayı Koru** yalnızca ilgili grubun işaretlerini düzenler.
 
-Sağ panel öznitelikleri istek üzerine arka planda okur. Okunan dosyanın anlık kimliği tarama kaydıyla karşılaştırılır. Başarılı bilgiler oturum boyunca özet ve medya türüne göre yeniden kullanılır. Dosya değiştirilme zamanı her kopya için kendi dosya sisteminden gelir.
+Sağ panel öznitelikleri istek üzerine arka planda okur. Okunan dosyanın anlık kimliği tarama kaydıyla karşılaştırılır. Başarılı bilgiler birebir grupta özet ve medya türüne göre, benzer grupta dosya URL’sine göre yeniden kullanılır. Dosya değiştirilme zamanı her kopya için kendi dosya sisteminden gelir.
 
 ## Taşıma ve geri alma
 

@@ -6,19 +6,51 @@ public struct MediaFile: Identifiable, Sendable {
     let scanRoot: URL
     public let kind: MediaKind
     let snapshot: FileSnapshot
+    var photoQuality: PhotoQuality?
 
     public var byteCount: Int64 { snapshot.byteCount }
     public var modificationDate: Date { snapshot.modificationDate }
 
     public var name: String { url.lastPathComponent }
     public var filenameFormat: String { url.pathExtension.uppercased() }
+
+    func refreshingSnapshot(from cleanup: CleanupResult) -> Self {
+        guard let latest = cleanup.restoredSnapshots[id] else { return self }
+        return Self(url: url, scanRoot: scanRoot, kind: kind, snapshot: latest, photoQuality: photoQuality)
+    }
+}
+
+struct PhotoQuality: Comparable, Sendable {
+    let pixels: UInt64
+    let formatPreference: Int
+    let bitDepth: Int
+
+    static func < (lhs: Self, rhs: Self) -> Bool {
+        (lhs.pixels, lhs.formatPreference, lhs.bitDepth) < (rhs.pixels, rhs.formatPreference, rhs.bitDepth)
+    }
 }
 
 public struct DuplicateGroup: Identifiable, Sendable {
+    public enum Match: Equatable, Sendable {
+        case exact
+        case similar(minimumScore: Int)
+    }
+
     public let id: String
     public let files: [MediaFile]
+    public internal(set) var match: Match = .exact
 
     public var byteCount: Int64 { files[0].byteCount }
+
+    static func prefer(_ candidate: MediaFile, over current: MediaFile) -> Bool {
+        if candidate.photoQuality != current.photoQuality {
+            guard let incoming = candidate.photoQuality else { return false }
+            return current.photoQuality.map { incoming > $0 } ?? true
+        }
+        let next = candidate.snapshot
+        let best = current.snapshot
+        return (next.modifiedSeconds, next.modifiedNanoseconds) > (best.modifiedSeconds, best.modifiedNanoseconds)
+    }
 }
 
 public struct ScanIssue: Identifiable, Sendable {
@@ -32,25 +64,35 @@ public struct ScanReport: Sendable {
     public let mediaCount: Int
     public let issues: [ScanIssue]
     public let issueCount: Int
+    var photos: [ScanCandidate] = []
 
     public func refreshingFiles(from cleanup: CleanupResult) -> ScanReport {
         let updated = groups.map { group in
-            DuplicateGroup(id: group.id, files: group.files.map { file in
-                guard let snapshot = cleanup.restoredSnapshots[file.id] else { return file }
-                return MediaFile(url: file.url, scanRoot: file.scanRoot, kind: file.kind, snapshot: snapshot)
-            })
+            DuplicateGroup(id: group.id, files: group.files.map { $0.refreshingSnapshot(from: cleanup) }, match: group.match)
         }
-        return ScanReport(groups: updated, mediaCount: mediaCount, issues: issues, issueCount: issueCount)
+        return replacingGroups(updated)
     }
 
     public func excluding(_ urls: Set<URL>) -> ScanReport {
         let visibleGroups = groups.compactMap { group -> DuplicateGroup? in
             let remaining = group.files.filter { !urls.contains($0.id) }
             guard remaining.count > 1 else { return nil }
-            return DuplicateGroup(id: group.id, files: remaining)
+            return DuplicateGroup(id: group.id, files: remaining, match: group.match)
         }
-        return ScanReport(groups: visibleGroups, mediaCount: mediaCount, issues: issues, issueCount: issueCount)
+        return replacingGroups(visibleGroups)
     }
+
+    func replacingGroups(_ groups: [DuplicateGroup], addingIssues additional: [ScanIssue] = [], issueCount count: Int = 0) -> Self {
+        Self(groups: groups, mediaCount: mediaCount, issues: Array((issues + additional).prefix(250)),
+             issueCount: issueCount + count, photos: photos)
+    }
+}
+
+struct ScanCandidate: Sendable {
+    let url: URL
+    let root: URL
+    let kind: MediaKind
+    let byteCount: Int64
 }
 
 public struct ScanProgress: Sendable {

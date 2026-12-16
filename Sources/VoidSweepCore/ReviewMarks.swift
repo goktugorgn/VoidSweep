@@ -18,7 +18,11 @@ public struct ReviewMarks: Sendable {
     }
 
     public func groupID(for id: URL) -> String? {
-        groupIndices[id].map { groups[$0].id }
+        group(for: id)?.id
+    }
+
+    public func group(for id: URL) -> DuplicateGroup? {
+        groupIndices[id].map { groups[$0] }
     }
 
     public func isKeeper(_ id: URL) -> Bool {
@@ -31,15 +35,10 @@ public struct ReviewMarks: Sendable {
         keepers.removeAll(keepingCapacity: true)
         for (index, group) in groups.enumerated() {
             guard let first = group.files.first else { continue }
-            // These groups contain identical bytes, including resolution and embedded capture time.
-            // Use the freshest filesystem modification time; preserve view order for exact ties.
-            let newest = group.files.dropFirst().reduce(first) { best, candidate in
-                let current = best.snapshot
-                let next = candidate.snapshot
-                return (next.modifiedSeconds, next.modifiedNanoseconds)
-                    > (current.modifiedSeconds, current.modifiedNanoseconds) ? candidate : best
+            let best = group.files.dropFirst().reduce(first) { best, candidate in
+                DuplicateGroup.prefer(candidate, over: best) ? candidate : best
             }
-            keep(newest.id, in: index)
+            keep(best.id, in: index)
         }
     }
 

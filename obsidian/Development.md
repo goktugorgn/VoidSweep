@@ -9,13 +9,13 @@ swift --version
 xcrun --sdk macosx --show-sdk-version
 swift build
 swift test --disable-xctest
-./scripts/build-app.sh
-open .build/VoidSweep.app
+./scripts/build-app.sh -c release
+open dist/VoidSweep.app
 ```
 
 Giriş ortamı macOS 27.2.1, Apple Swift 6.4.2 ve macOS 27.2 SDK. Tam Xcode yoksa Command Line Tools yeterli. Xcode varsa `Package.swift` üzerinden paketi aç. Xcode kurulumunun varlığını ve etkin geliştirici yolunu ayrı ayrı kontrol etmek için `xcode-select -p` ve `xcodebuild -version` kullanılabilir.
 
-Finder’dan açılacak uygulama `.build/VoidSweep.app` altında oluşur. Ad hoc imza yerel çalıştırma içindir. `.build/` ve kullanıcıya ait editör durumu Git’e eklenmez.
+Finder’dan açılacak uygulama `dist/VoidSweep.app` altında oluşur. Ad hoc imza yerel çalıştırma içindir. `.build/`, `dist/` ve kullanıcıya ait editör durumu Git’e eklenmez.
 
 Simge değiştirilirken kökteki `VoidSweep.png` ile birlikte `scripts/VoidSweep.icns` güncellenir. macOS’un `iconutil` aracı 16, 32, 128, 256 ve 512 noktalık standart ve 2× PNG’lerden oluşan bir `.iconset` dizinini `.icns` dosyasına dönüştürür. Paketleme betiği hazır simgeyi uygulamaya ekler.
 
@@ -31,7 +31,7 @@ export SWIFTPM_MODULECACHE_OVERRIDE="$CLANG_MODULE_CACHE_PATH"
 swift test --disable-xctest --disable-sandbox --cache-path .build/swiftpm-cache \
   --config-path .build/swiftpm-config --security-path .build/swiftpm-security
 
-./scripts/build-app.sh --disable-sandbox --cache-path .build/swiftpm-cache \
+./scripts/build-app.sh -c release -debug-info-format none --disable-sandbox --cache-path .build/swiftpm-cache \
   --config-path .build/swiftpm-config --security-path .build/swiftpm-security
 ```
 
@@ -42,6 +42,12 @@ swift test --disable-xctest --disable-sandbox --cache-path .build/swiftpm-cache 
 - Aynı içerikli iki fotoğraf ve iki video oluştur. Her çiftte bir dosyanın değiştirilme zamanını ileri al. Öznitelikleri ve **Otomatik İşaretle** ile eski kopyaların işaretlendiğini kontrol et. Otomatik işaretlemeyi geri al ve **Bu Kopyayı Koru** ile bir grubun seçimini değiştir.
 - En az üç kopyalı bir grupta tek tıklama, `Shift` ile aralık, `⌘` ile ayrı seçim ve işaretlemeyi dene. Tam grubu seçip işaretlediğinde bir dosyanın işaretsiz kalmasını kontrol et.
 - Klasör çıkarıldığında ve yeniden tarama başladığında önceki seçimlerin temizlendiğini doğrula. Sorunlu kaynak testinde diğer kaynakların sonuçlarını ve sorun ayrıntılarını kontrol et.
+
+## Görsel benzerlik denemesi
+
+- Bir büyük PNG, birebir kopyası, daha küçük JPEG dışa aktarımı ve farklı içerikte bir fotoğrafla küçük bir test klasörü hazırla.
+- %100’de yalnız birebir PNG çiftini gör. Kaydırıcıyı %90’a getir ve JPEG’in üç dosyalı benzer gruba katıldığını kontrol et. %100’e dönüp tekrar %90’a inerken yeni klasör taraması gerekmemeli.
+- Daha küçük JPEG’e daha yeni bir dosya zamanı ver. **Otomatik İşaretle** ile benzer grupta büyük PNG’nin korunduğunu doğrula. Eşik değişince önceki işaretler temizlenmeli.
 
 ## Taşıma ve geri alma denemesi
 

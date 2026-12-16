@@ -34,6 +34,14 @@ Kullanıcı binlerce sonucu tek tek işaretlemek yerine her grupta en iyi ve en 
 
 Video ve fotoğraf öznitelikleri, seçilen sonuç için arka planda okunur. Aynı medya türündeki birebir kopyalar başarılı okumanın sonucunu paylaşır. Videolarda yön dönüşümü çözünürlüğe uygulanır. Fotoğrafa eşlik eden video ve videoya eşlik eden fotoğraf taşıma sırasında korunur.
 
+## 2026-12-16 · Görsel benzerlik ve kalite sırası
+
+Kullanıcı aynı fotoğrafın farklı çözünürlük ve biçimdeki sürümlerini gruplamak için %10–%100 kaydırıcı istedi. %100 bayt düzeyindeki SHA-256 eşleşmelerine ayrıldı. %90 varsayılan görsel eşik. Algısal iz ve renk farkına dayalı skor yalnızca fotoğraflar için oluşturulur, tarama oturumunda saklanır ve eşik değişikliklerinde kullanılır. Gruplar en iyi referansa doğrudan eşleşme şartıyla kurulur.
+
+Benzer gruplarda kalite sırası piksel sayısı, tanınan RAW/kayıpsız biçim, bit derinliği ve değiştirilme zamanı olarak seçildi. Bu ölçütler teknik özelliklerden hesaplanır. Birebir gruplarda önceki en son değiştirileni koruma davranışı sürer.
+
+Derlenmiş yerel uygulama artık `dist/VoidSweep.app` altında paketlenir.
+
 ## 2026-12-16 · Swift Package Manager ve Obsidian
 
 Boş projede SwiftPM seçildi. Başlangıç makinesinde Swift 6.4.2 ile macOS 27.2 SDK’sı Command Line Tools üzerinden erişilebilir durumdaydı. Swift kaynakları tek yerde kalır. Paket yapısı Xcode’a açılabilir ve yerel paketleme betiği Finder için ad hoc imzalı bir uygulama oluşturur. Dağıtım kimliği ve noter onayı, dağıtım kararı verildiğinde ele alınır.

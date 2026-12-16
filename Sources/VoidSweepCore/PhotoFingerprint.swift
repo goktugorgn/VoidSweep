@@ -1,0 +1,161 @@
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+struct PhotoFingerprint: Sendable {
+    let hash: UInt64
+    private let colors: [UInt8]
+    private let aspect: Double
+    let quality: PhotoQuality
+
+    static func read(_ file: MediaFile) throws -> Self {
+        try Task.checkCancellation()
+        guard try FileSnapshot(url: file.url) == file.snapshot else { throw FingerprintError.changed }
+        let options = [kCGImageSourceShouldCache as String: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(file.url as CFURL, options) else {
+            throw FingerprintError.unreadable
+        }
+        let index = CGImageSourceGetPrimaryImageIndex(source)
+        let thumbnailOptions = [
+            kCGImageSourceCreateThumbnailFromImageAlways as String: true,
+            kCGImageSourceCreateThumbnailWithTransform as String: true,
+            kCGImageSourceThumbnailMaxPixelSize as String: 128,
+            kCGImageSourceShouldCacheImmediately as String: true
+        ] as CFDictionary
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, thumbnailOptions) else {
+            throw FingerprintError.unreadable
+        }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, index, options) as? [String: Any]
+        let width = properties?[kCGImagePropertyPixelWidth as String] as? UInt64 ?? UInt64(image.width)
+        let height = properties?[kCGImagePropertyPixelHeight as String] as? UInt64 ?? UInt64(image.height)
+        let (pixels, overflow) = width.multipliedReportingOverflow(by: height)
+        let depth = properties?[kCGImagePropertyDepth as String] as? Int ?? 0
+        let type = CGImageSourceGetType(source).flatMap { UTType($0 as String) }
+        let quality = PhotoQuality(
+            pixels: overflow ? 0 : pixels, formatPreference: formatPreference(type, properties: properties),
+            bitDepth: depth
+        )
+
+        let bitmap = try normalizedBitmap(image)
+        guard try FileSnapshot(url: file.url) == file.snapshot else { throw FingerprintError.changed }
+        return Self(hash: perceptualHash(bitmap), colors: colorGrid(bitmap),
+                    aspect: Double(image.width) / Double(image.height), quality: quality)
+    }
+
+    // An application-defined score. Reserve 100 for the independent byte comparison.
+    func score(comparedTo other: Self) -> Int {
+        guard abs(log(aspect / other.aspect)) <= 0.18 else { return 0 }
+        let distance = (hash ^ other.hash).nonzeroBitCount
+        var colorDifference = 0
+        for index in colors.indices {
+            colorDifference += abs(Int(colors[index]) - Int(other.colors[index]))
+        }
+
+        let structureLoss = 1.35 * Double(distance) / 63
+        let colorLoss = 1.15 * Double(colorDifference) / Double(colors.count * 255)
+        return min(99, max(0, Int((100 * (1 - structureLoss - colorLoss)).rounded(.down))))
+    }
+
+    static func maximumHashDistance(at threshold: Int) -> Int {
+        min(63, Int(ceil(Double(100 - threshold) * 63 / 135)))
+    }
+
+    private static let size = 32
+    private static let frequencies = 8
+    private static let cosine = (0..<frequencies).map { frequency in
+        (0..<size).map { position in
+            cos(Double.pi * (Double(position) + 0.5) * Double(frequency) / Double(size))
+        }
+    }
+
+    private static func normalizedBitmap(_ image: CGImage) throws -> [UInt8] {
+        var bytes = [UInt8](repeating: 0, count: size * size * 4)
+        let drew = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(
+                    data: buffer.baseAddress, width: size, height: size, bitsPerComponent: 8,
+                    bytesPerRow: size * 4, space: colorSpace,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+                  ) else { return false }
+            let bounds = CGRect(x: 0, y: 0, width: size, height: size)
+            context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+            context.fill(bounds)
+            context.interpolationQuality = .high
+            context.draw(image, in: bounds)
+            return true
+        }
+        guard drew else { throw FingerprintError.unreadable }
+        return bytes
+    }
+
+    private static func perceptualHash(_ pixels: [UInt8]) -> UInt64 {
+        var horizontal = [Double](repeating: 0, count: size * frequencies)
+        for row in 0..<size {
+            for column in 0..<size {
+                let pixel = (row * size + column) * 4
+                let light = 0.2126 * Double(pixels[pixel])
+                    + 0.7152 * Double(pixels[pixel + 1]) + 0.0722 * Double(pixels[pixel + 2])
+                for frequency in 0..<frequencies {
+                    horizontal[row * frequencies + frequency] += light * cosine[frequency][column]
+                }
+            }
+        }
+
+        var coefficients: [Int] = []
+        for vertical in 0..<frequencies {
+            for horizontalFrequency in 0..<frequencies where vertical != 0 || horizontalFrequency != 0 {
+                var value = 0.0
+                for row in 0..<size {
+                    value += horizontal[row * frequencies + horizontalFrequency] * cosine[vertical][row]
+                }
+                coefficients.append(Int((value / Double(size * size) * 4).rounded()))
+            }
+        }
+        let median = coefficients.sorted()[coefficients.count / 2]
+        return coefficients.enumerated().reduce(0) { bits, pair in
+            pair.element > median ? bits | (UInt64(1) << pair.offset) : bits
+        }
+    }
+
+    private static func colorGrid(_ pixels: [UInt8]) -> [UInt8] {
+        let cell = 4
+        var colors: [UInt8] = []
+        for row in stride(from: 0, to: size, by: cell) {
+            for column in stride(from: 0, to: size, by: cell) {
+                for channel in 0..<3 {
+                    var total = 0
+                    for y in row..<(row + cell) {
+                        for x in column..<(column + cell) {
+                            total += Int(pixels[(y * size + x) * 4 + channel])
+                        }
+                    }
+                    colors.append(UInt8(total / (cell * cell)))
+                }
+            }
+        }
+        return colors
+    }
+
+    private static func formatPreference(_ type: UTType?, properties: [String: Any]?) -> Int {
+        guard let type else { return 0 }
+        if type.conforms(to: .rawImage) { return 2 }
+        if type.conforms(to: .png) || type.conforms(to: .bmp) { return 1 }
+        if type.conforms(to: .tiff),
+           let tiff = properties?[kCGImagePropertyTIFFDictionary as String] as? [String: Any],
+           let compression = tiff[kCGImagePropertyTIFFCompression as String] as? Int,
+           [1, 5, 8, 32_773, 32_946].contains(compression) { return 1 }
+        return 0
+    }
+}
+
+private enum FingerprintError: LocalizedError {
+    case unreadable
+    case changed
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadable: "Görsel karşılaştırma için fotoğraf okunamadı."
+        case .changed: "Fotoğraf tarama sırasında değişti. Yeniden tarayın."
+        }
+    }
+}

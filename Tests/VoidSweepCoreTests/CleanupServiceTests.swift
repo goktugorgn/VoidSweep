@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UniformTypeIdentifiers
 @testable import VoidSweepCore
 
 @Test func usesShareRecycleAndCanRetryUndoAfterAnOccupiedPath() async throws {
@@ -229,4 +230,29 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     #expect(try exists(companion))
     let batch = try #require(try await service.history().first)
     #expect(try await service.undo(batchID: batch.id).completed == [duplicate])
+}
+
+@Test func aRestoredSimilarPhotoRegroupsFromTheCachedIndexAndCanBeMovedAgain() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let keeper = photos.appending(path: "original.png")
+    let copy = photos.appending(path: "smaller.jpg")
+    try writePhoto(keeper, width: 400, height: 300, variant: 0, type: .png)
+    try writePhoto(copy, width: 240, height: 180, variant: 0, type: .jpeg)
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    var index = try PhotoSimilarityIndex(report: report)
+    let service = networkService(fixture, share: photos.deletingLastPathComponent())
+    let groups = try index.results(from: report, threshold: 90).groups
+    let moved = try await service.moveMarked([copy], in: groups, nasDestination: .holdingFolder)
+    #expect(moved.completed == [copy])
+    #expect(try index.results(from: report, threshold: 90, excluding: moved.completed).groups.isEmpty)
+    let batch = try #require(try await service.history().first)
+    let restored = try await service.undo(batchID: batch.id)
+    #expect(restored.completed == [copy])
+
+    index.refreshRestoredFiles(from: restored)
+    let restoredGroups = try index.results(from: report, threshold: 90).groups
+    #expect(try await service.moveMarked([copy], in: restoredGroups, nasDestination: .holdingFolder).completed == [copy])
+    #expect(try exists(keeper))
 }

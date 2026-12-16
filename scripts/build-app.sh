@@ -6,7 +6,7 @@ cd "$project_root"
 
 swift build --product VoidSweep "$@"
 binary_directory="$(swift build "$@" --show-bin-path)"
-app_directory="$project_root/.build/VoidSweep.app"
+app_directory="$project_root/dist/VoidSweep.app"
 
 mkdir -p "$app_directory/Contents/MacOS" "$app_directory/Contents/Resources"
 install -m 755 "$binary_directory/VoidSweep" "$app_directory/Contents/MacOS/VoidSweep"

@@ -10,6 +10,9 @@ final class SweepModel {
     private(set) var progress: ScanProgress?
     private(set) var isScanning = false
     private(set) var isCancelling = false
+    private(set) var similarityThreshold = 90
+    private(set) var isRefining = false
+    private(set) var similarityProgress: PhotoSimilarityIndex.Progress?
     private(set) var status: String?
     private(set) var review = ReviewMarks(groups: [])
     private(set) var cleanupStatus: String?
@@ -23,6 +26,11 @@ final class SweepModel {
 
     @ObservationIgnored private var worker: Task<ScanReport, Error>?
     @ObservationIgnored private var activeScan: UUID?
+    @ObservationIgnored private var indexWorker: Task<PhotoSimilarityIndex, Error>?
+    @ObservationIgnored private var indexRequest: UUID?
+    @ObservationIgnored private var groupingWorker: Task<ScanReport, Error>?
+    @ObservationIgnored private var groupingRequest: UUID?
+    @ObservationIgnored private var similarityIndex: PhotoSimilarityIndex?
     @ObservationIgnored private let cleanup = CleanupService()
     @ObservationIgnored private var detailsCache: [DetailsCacheKey: MediaDetails] = [:]
     private var reviewBeforeAutomaticMarks: ReviewMarks?
@@ -38,19 +46,25 @@ final class SweepModel {
         return filesByID[id]
     }
 
-    var isBusy: Bool { isScanning || cleanupActivity != nil }
+    var isBusy: Bool { isScanning || isRefining || cleanupActivity != nil }
+    var canAdjustSimilarity: Bool { !isScanning && cleanupActivity == nil }
     var canStart: Bool { !sources.isEmpty && !isBusy }
     var canMove: Bool { !review.marked.isEmpty && !isBusy }
     var canUndoAutomaticMarks: Bool { reviewBeforeAutomaticMarks != nil && !isBusy }
 
     func details(for file: MediaFile) async -> MediaDetails? {
-        guard let groupID = review.groupID(for: file.id) else { return nil }
-        let key = DetailsCacheKey(groupID: groupID, kind: file.kind)
+        guard let key = detailsKey(for: file) else { return nil }
         if let cached = detailsCache[key] { return cached }
         guard let details = await MediaDetails.read(from: file),
-              !Task.isCancelled, review.groupID(for: file.id) == groupID else { return nil }
+              !Task.isCancelled, detailsKey(for: file) == key else { return nil }
         detailsCache[key] = details
         return details
+    }
+
+    private func detailsKey(for file: MediaFile) -> DetailsCacheKey? {
+        guard let group = review.group(for: file.id) else { return nil }
+        let id = group.match == .exact ? group.id : file.id.absoluteString
+        return DetailsCacheKey(id: id, kind: file.kind)
     }
 
     func chooseFolders() {
@@ -118,7 +132,7 @@ final class SweepModel {
             switch outcome {
             case .success(let report):
                 self.scanReport = report
-                self.show(report)
+                self.updateGroups()
             case .failure(let error):
                 self.status = error.localizedDescription
             }
@@ -129,6 +143,99 @@ final class SweepModel {
         guard let worker, !isCancelling else { return }
         isCancelling = true
         worker.cancel()
+    }
+
+    func setSimilarityThreshold(_ value: Int) {
+        guard canAdjustSimilarity else { return }
+        let threshold = min(100, max(10, value))
+        guard threshold != similarityThreshold else { return }
+        similarityThreshold = threshold
+        status = review.marked.isEmpty ? nil : "Eşik değişti; işaretler temizlendi."
+        review = ReviewMarks(groups: [])
+        reviewBeforeAutomaticMarks = nil
+        updateGroups()
+    }
+
+    private func updateGroups(keepingReview: Bool = false) {
+        groupingWorker?.cancel()
+        groupingWorker = nil
+        groupingRequest = nil
+        guard let scanReport else { return }
+        let removed = movedFromScan
+        let threshold = similarityThreshold
+
+        if threshold == 100 {
+            stopRefinement()
+            show(scanReport.excluding(removed), keepingReview: keepingReview)
+        } else if let similarityIndex {
+            isRefining = true
+            let request = UUID()
+            groupingRequest = request
+            let task = Task.detached(priority: .userInitiated) {
+                try await Task.sleep(for: .milliseconds(100))
+                return try similarityIndex.results(from: scanReport, threshold: threshold, excluding: removed)
+            }
+            groupingWorker = task
+            Task { @MainActor in
+                let outcome = await task.result
+                guard self.groupingRequest == request else { return }
+                self.stopRefinement()
+                switch outcome {
+                case .success(let report): self.show(report, keepingReview: keepingReview)
+                case .failure(let error): self.showExactAfterSimilarityError(error)
+                }
+            }
+        } else if indexWorker == nil {
+            buildSimilarityIndex(for: scanReport, excluding: removed)
+        }
+    }
+
+    private func buildSimilarityIndex(for report: ScanReport, excluding removed: Set<URL>) {
+        isRefining = true
+        let request = UUID()
+        indexRequest = request
+        let publish: @Sendable (PhotoSimilarityIndex.Progress) -> Void = { [weak self] update in
+            Task { @MainActor in
+                guard let self, self.indexRequest == request else { return }
+                self.similarityProgress = update
+            }
+        }
+        let task = Task.detached(priority: .userInitiated) {
+            try PhotoSimilarityIndex(report: report, excluding: removed, onProgress: publish)
+        }
+        indexWorker = task
+        Task { @MainActor in
+            let outcome = await task.result
+            guard self.indexRequest == request else { return }
+            self.indexWorker = nil
+            self.indexRequest = nil
+            self.similarityProgress = nil
+            switch outcome {
+            case .success(let index):
+                self.similarityIndex = index
+                self.updateGroups()
+            case .failure(let error):
+                self.showExactAfterSimilarityError(error)
+            }
+        }
+    }
+
+    private func stopRefinement() {
+        indexRequest = nil
+        indexWorker?.cancel()
+        indexWorker = nil
+        groupingRequest = nil
+        groupingWorker?.cancel()
+        groupingWorker = nil
+        similarityProgress = nil
+        isRefining = false
+    }
+
+    private func showExactAfterSimilarityError(_ error: Error) {
+        stopRefinement()
+        similarityThreshold = 100
+        status = error.localizedDescription
+        if let scanReport { show(scanReport.excluding(movedFromScan)) }
     }
 
     func markSelection() {
@@ -154,7 +261,7 @@ final class SweepModel {
         if previous.marked != review.marked {
             reviewBeforeAutomaticMarks = previous
         }
-        status = "Her grupta en son değiştirilen kopya korundu."
+        status = "Her grupta öncelikli kopya korundu."
     }
 
     func undoAutomaticMarks() {
@@ -232,10 +339,9 @@ final class SweepModel {
             case .undoing:
                 movedFromScan.subtract(result.completed)
                 scanReport = scanReport?.refreshingFiles(from: result)
+                similarityIndex?.refreshRestoredFiles(from: result)
             }
-            if let scanReport {
-                show(scanReport.excluding(movedFromScan), keepingReview: true)
-            }
+            updateGroups(keepingReview: true)
         }
         cleanupIssues = result.issues
         let count = result.completed.count.formatted()
@@ -268,6 +374,8 @@ final class SweepModel {
     }
 
     private func clearResults() {
+        stopRefinement()
+        similarityIndex = nil
         report = nil
         scanReport = nil
         movedFromScan = []
@@ -284,7 +392,7 @@ final class SweepModel {
 }
 
 private struct DetailsCacheKey: Hashable {
-    let groupID: String
+    let id: String
     let kind: MediaKind
 }
 

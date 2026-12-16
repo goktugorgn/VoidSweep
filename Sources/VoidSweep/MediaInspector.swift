@@ -35,7 +35,7 @@ struct MediaInspector: View {
                     .truncationMode(.middle)
 
                 Divider()
-                Text("Birebir kopyalar aynı çözünürlüğe ve gömülü bilgilere sahiptir.")
+                Text(matchExplanation)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if model.review.isKeeper(file.id) {
@@ -63,6 +63,15 @@ struct MediaInspector: View {
             guard !Task.isCancelled else { return }
             details = loadedDetails
             isLoading = false
+        }
+    }
+
+    private var matchExplanation: String {
+        switch model.review.group(for: file.id)?.match {
+        case .similar:
+            return "Otomatik seçim piksel sayısını, ardından biçim ve bit derinliğini değerlendirir."
+        default:
+            return "Birebir kopyalar aynı çözünürlüğe ve gömülü bilgilere sahiptir."
         }
     }
 

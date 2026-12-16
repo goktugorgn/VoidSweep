@@ -45,6 +45,10 @@ struct SweepWindow: View {
                 if model.isScanning {
                     Button("İptal Et", role: .cancel, action: model.cancelScan)
                         .disabled(model.isCancelling)
+                } else if model.isRefining {
+                    Button("Birebir Sonuçlara Dön", systemImage: "xmark.circle") {
+                        model.setSimilarityThreshold(100)
+                    }
                 } else {
                     Button("Tara", systemImage: "magnifyingglass", action: model.startScan)
                         .keyboardShortcut(.return, modifiers: .command)
@@ -120,15 +124,71 @@ struct SweepWindow: View {
         .listStyle(.sidebar)
     }
 
-    @ViewBuilder
     private var results: some View {
+        VStack(spacing: 0) {
+            similarityControls
+            Divider()
+            resultContent
+        }
+    }
+
+    private var similarityControls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Fotoğraf Benzerliği")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(percentage(model.similarityThreshold))
+                    .font(.subheadline.monospacedDigit())
+            }
+            HStack(spacing: 8) {
+                Text(percentage(10))
+                Slider(value: Binding(
+                    get: { Double(model.similarityThreshold) },
+                    set: { model.setSimilarityThreshold(Int($0)) }
+                ), in: 10...100, step: 1)
+                .labelsHidden()
+                .accessibilityLabel("Fotoğraf Benzerliği")
+                .accessibilityValue(percentage(model.similarityThreshold))
+                .disabled(!model.canAdjustSimilarity)
+                Text(percentage(100))
+            }
+            .font(.caption.monospacedDigit())
+            Text(model.similarityThreshold == 100
+                 ? "Yalnızca birebir eşleşmeler"
+                 : "Birebir kopyalar ve eşiği geçen benzer fotoğraflar")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    @ViewBuilder
+    private var resultContent: some View {
         if model.isScanning {
             scanningView
+        } else if model.isRefining {
+            VStack(alignment: .leading, spacing: 10) {
+                if let progress = model.similarityProgress, progress.total > 0 {
+                    ProgressView(value: Double(progress.completed), total: Double(progress.total)) {
+                        Text("Fotoğrafların görsel izleri hazırlanıyor")
+                    } currentValueLabel: {
+                        Text("\(progress.completed.formatted()) / \(progress.total.formatted())")
+                    }
+                } else {
+                    ProgressView("Benzerlik grupları hazırlanıyor")
+                }
+            }
+            .frame(maxWidth: 300)
+            .padding(28)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let report = model.report {
             VStack(spacing: 0) {
                 if report.groups.isEmpty {
                     ContentUnavailableView(
-                        report.issueCount == 0 ? "Birebir kopya bulunamadı" : "Okunabilen dosyalarda kopya bulunamadı",
+                        report.issueCount == 0 ? "Bu eşikte eşleşme bulunamadı" : "Okunabilen dosyalarda eşleşme bulunamadı",
                         systemImage: "checkmark.circle",
                         description: Text("\(report.mediaCount.formatted()) fotoğraf ve video dosyası tarandı.")
                     )
@@ -203,7 +263,7 @@ struct SweepWindow: View {
                             .tag(file.id)
                     }
                 } header: {
-                    Text("\(group.files.count.formatted()) kopya · \(formattedBytes(group.byteCount)) / dosya")
+                    Text(groupTitle(group))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .textCase(nil)
@@ -232,6 +292,14 @@ struct SweepWindow: View {
             }
         } primaryAction: { selection in
             if selection.count == 1 { quickLookURL = selection.first }
+        }
+    }
+
+    private func groupTitle(_ group: DuplicateGroup) -> String {
+        let count = group.files.count.formatted()
+        switch group.match {
+        case .exact: return "Birebir · \(count) dosya · \(formattedBytes(group.byteCount)) / dosya"
+        case .similar(let score): return "Benzer fotoğraflar · \(count) dosya · Referansa en az \(percentage(score))"
         }
     }
 
@@ -302,7 +370,7 @@ struct SweepWindow: View {
             if !report.groups.isEmpty {
                 HStack(spacing: 10) {
                     Button("Otomatik İşaretle", systemImage: "wand.and.stars", action: model.markAutomatically)
-                        .help("Her birebir grupta en son değiştirilen kopyayı korur")
+                        .help("Benzer grupta kaliteyi, birebir grupta değiştirilme tarihini önceliklendirir")
                         .disabled(model.isBusy)
                     if model.canUndoAutomaticMarks {
                         Button("İşaretlemeyi Geri Al", action: model.undoAutomaticMarks)
@@ -380,6 +448,14 @@ struct SweepWindow: View {
             Text("Yerel dosyalar Mac’in Çöp Sepeti’ne gider. Her iki konum için Taşıma Geçmişi’nden geri alabilirsin.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            let similarCount = model.report?.groups.reduce(0) { count, group in
+                guard case .similar = group.match else { return count }
+                return count + group.files.filter { model.review.marked.contains($0.id) }.count
+            } ?? 0
+            if similarCount > 0 {
+                Text("\(similarCount.formatted()) dosya benzer fotoğraf gruplarından işaretlendi.")
+                    .font(.callout)
+            }
             Picker("NAS hedefi", selection: $nasDestination) {
                 ForEach(NASCleanupDestination.allCases) { destination in
                     Text(destination.title).tag(destination)
@@ -503,6 +579,10 @@ struct SweepWindow: View {
         .padding(20)
         .frame(minWidth: 500, idealWidth: 620, minHeight: 300, idealHeight: 400)
     }
+}
+
+private func percentage(_ value: Int) -> String {
+    (Double(value) / 100).formatted(.percent)
 }
 
 private func formattedBytes(_ byteCount: Int64) -> String {
