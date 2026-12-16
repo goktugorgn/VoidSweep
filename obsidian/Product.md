@@ -1,31 +1,47 @@
-# Ürün kapsamı ve kullanım akışı
+# Ürün kapsamı ve kullanım
 
-[Dashboard](Dashboard.md)
+[Dashboard](Dashboard.md) · [Güncel durum](Status.md)
 
-VoidSweep, Mac’te veya bir NAS paylaşımında seçilen klasörlerdeki fotoğraf kopyalarını incelemek için tasarlandı. Tipik kullanımda bir NAS alt klasörü tek başına taranır. Aynı oturuma birkaç kaynak eklendiğinde tarama o kaynakların birleşiminde eşleşme arar.
+VoidSweep, seçtiğin Mac ve bağlı ağ klasörlerinde birebir fotoğraf ve video kopyalarını ve görsel olarak benzer fotoğrafları inceler. Bir NAS klasörünü tek başına tarayabilir ya da birden çok kaynak ekleyip bunların birleşiminde eşleşme arayabilirsin. SMB/NFS bağlantısını macOS üzerinden kur.
 
-## Tarama ve temizlik
+## Tara ve incele
 
-1. SMB/NFS paylaşımı gerekiyorsa macOS ile bağla. VoidSweep’te standart klasör seçicisinden yerel veya bağlı klasörleri ekle.
-2. **Fotoğraf Benzerliği** ayarını %10–%100 aralığında seç ve **Tara** ile alt klasörleri de içeren bir oturum başlat. %100 birebir dosya eşleşmelerini gösterir. Daha düşük eşikler görsel olarak benzer fotoğrafları da gruplar. Varsayılan eşik %90’dır. Arayüz, keşif ve karşılaştırma aşamalarını gösterir. Okuma sorunları sonuçlardan incelenebilir.
-3. Sonuç listesindeki fotoğraf ve video gruplarını incele. Sağ panel çözünürlük, biçim, dosya boyutu, değiştirilme tarihi ve gömülü çekim bilgilerini gösterir. Videoda okunabiliyorsa süre, kare hızı ve kodek de gösterilir. Değiştirilme tarihleri listede dosyalar arasında kıyaslanır. `Space` ya da çift tıklama Quick Look’u açar.
-4. **Otomatik İşaretle** ile her grupta öncelikli dosyayı koru ve diğerlerini işaretle. Benzer grupta piksel sayısı önce gelir. Biçim, bit derinliği ve değiştirilme zamanı eşitlikleri çözer. Birebir grupta en son değiştirilen dosya korunur. Tam eşitlikte sonuç sırası kullanılır. **İşaretlemeyi Geri Al** önceki işaretlere dönmeyi sağlar. `Shift`, `⌘` ve **Seçileni İşaretle** ile elle toplu seçim de yapılabilir.
-5. **Bu Kopyayı Koru** ile bir grupta korunacak dosyayı değiştir ya da **İşareti Kaldır** ile seçili işaretleri temizle. **Finder’da Göster** seçili dosyayı Finder’da bulur.
-6. **İşaretlileri Taşı** ile onay ekranını aç. Yerel dosyalar Mac Çöp Sepeti’ne gider. NAS hedefi olarak **Paylaşımın Çöp Kutusu** veya **VoidSweep ayırma klasörü** seçilebilir.
-7. **Taşıma Geçmişi → Geri Al** ile bir işlemin dosyalarını özgün konumlarına döndür. Özgün konum doluysa mevcut dosya korunur ve ilgili geri alma kaydı tekrar denemek için geçmişte kalır.
+1. **Klasör Ekle** ile kaynakları ekle ve **Tara**. Tarama alt klasörleri kapsar. **Okuma Sorunları** erişilemeyen veya okunamayan öğeleri gösterir.
+2. **Fotoğraf Benzerliği** ayarı %10–%100 arasında çalışır ve uygulama açıldığında %90’dan başlar. %100 yalnızca aynı boyutta ve aynı SHA-256 özetiyle doğrulanan dosya kopyalarını gösterir. Daha düşük eşikler benzer fotoğraf gruplarını da getirir. Videolar birebir eşleşir.
+3. Eşiği tarama sonrasında da değiştirebilirsin. İlk görsel karşılaştırma fotoğrafların izlerini hazırlar. Sonraki ayarlamalar aynı oturumdaki izleri kullanır. **Birebir Sonuçlara Dön** görsel hazırlığı durdurup %100 sonuçlarını gösterir.
+4. Sağ panel dosyanın biçimini, boyutunu, çözünürlüğünü ve değiştirilme tarihini gösterir. Okunabilir gömülü veriler varsa fotoğrafta çekim tarihi ve kamera bilgisi, videoda süre, kare hızı ve kodek de görünür. `Space` veya çift tıklama Quick Look’u açar.
 
-Önizleme seçimi ile işaretler ayrı durumlardır. Kaynak değişikliği ve yeni tarama önceki inceleme oturumunu sıfırlar. Taşıma Geçmişi, uygulama yeniden açıldığında da korunur.
+Görsel skor, aynı görüntünün farklı çözünürlük ve biçimdeki sürümlerini karşılaştırmak için hesaplanan bir eşiktir. Düşük değer daha geniş bir aday kümesi verir. Her dosya bir sonuç grubunda görünür. Bir birebir kopya grubu görsel varyantlarla birleştiğinde üyeleri benzer grubun içinde gösterilir.
 
-**Paylaşımın Çöp Kutusu** varsayılan olarak bağlı paylaşımın kökündeki mevcut ve yazılabilir `#recycle` klasörünü kullanır. **Klasör Seç** ile farklı ad veya konumdaki mevcut çöp klasörünü gösterebilirsin. Özel hedefin dosyayla aynı bağlı paylaşımda bulunması gerekir. **Varsayılanı Kullan** ile `#recycle` davranışına dönülür.
+## Hangi kopya kalır?
 
-VoidSweep dosyayı seçilen hedefin içindeki kendi alt klasörüne taşır ve özgün yolu geri alma kaydında tutar. Hedef bulunamaz veya izin verilmezse kaynak dosya yerinde kalır ve uygulama sorunu gösterir. NAS, çöp klasörünün izinlerini ve saklama süresini yönetir.
+Önizleme seçimi ve kaldırma işareti ayrı durumlardır. `Shift` aralık, `⌘` ayrı satırları seçer. **Seçileni İşaretle** seçili dosyaları taşıma adayı yapar ve her grupta en az bir kopyayı işaretsiz bırakır.
 
-İsteğe bağlı ayırma klasörü, seçilen ağ kökünde `.VoidSweep-Quarantine` adıyla oluşturulur. Seçilen kökün altında ayrı bir ağ paylaşımı bağlandıysa o paylaşımın kökü kullanılır. İki hedef de aynı ağ paylaşımında saklama alanı kullanır. Geri alma, dosya kayıtlı hedefte erişilebilir olduğu sürece mümkündür.
+- **Otomatik İşaretle** benzer grupta piksel sayısını önceliklendirir. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme zamanı değerlendirilir. Kalite sırası dosyanın ölçülebilen teknik özelliklerine dayanır.
+- Birebir grupta en son değiştirilen dosya korunur. Tam eşitlikte sonuç sırasındaki ilk dosya kalır.
+- **Bu Kopyayı Koru** aynı gruptaki diğer dosyaları işaretler. **İşareti Kaldır** seçili işaretleri temizler. **İşaretlemeyi Geri Al** son otomatik işlemin önceki işaretlerini geri getirir.
+- Eşiği değiştirmek, kaynak listesini değiştirmek veya yeniden taramak mevcut işaretleri temizler. Kaynak listesi, eşik ve işaretler tarama oturumuna aittir.
 
-Tarama sonrasında değişen fotoğraflar, korunacak kopyası artık bulunamayan gruplar ve aynı adlı MOV/MP4, XMP veya AAE eşlikçisi bulunan fotoğraflar taşıma sırasında sorun olarak gösterilir. Başarılı dosyalar geçmişe girer ve işaretli kalanlar sonuçlarda ayrı incelenebilir.
+## Taşı ve geri al
 
-## Açık ürün kararları
+**İşaretlileri Taşı** ve ardından **Taşı** ile işlemi başlat. Hedef, dosyanın bulunduğu hacme göre seçilir.
 
-- Görsel skor, aynı görüntünün farklı çözünürlük ve dosya biçimindeki sürümlerini bulmak için kullanılır. Düşük bir eşik daha geniş adaylar verir. Video eşleşmeleri birebirdir.
-- Live Photo ve RAW eşlikçilerinin birlikte taşınabilmesi ileride değerlendirilecek. Şimdiki iş akışı, eşlikçili öğeleri kullanıcı incelemesine bırakıyor. Fotoğraf önizleme desteği macOS’un ilgili biçim ve RAW desteğine bağlı.
-- Daha sonra değerlendirilecek başlıklar, hatırlanan kaynaklar ve tarama oturumları, korunan kaynak klasör ve Apple Photos arşivi.
+| Konum | Hedef |
+| --- | --- |
+| Mac | macOS Çöp Sepeti |
+| NAS, varsayılan çöp klasörü | Paylaşım kökündeki mevcut, yazılabilir `#recycle` klasörünün `VoidSweep` altı |
+| NAS, özel çöp klasörü | **Klasör Seç** ile aynı paylaşımda gösterilen mevcut konumun `.VoidSweep-Recycle` altı |
+| NAS, ayırma klasörü | Taranan ağ kökündeki `.VoidSweep-Quarantine` altı. Dosya ayrı bir bağlı paylaşım içindeyse o paylaşımın kökü kullanılır. |
+
+Seçilen NAS hedefi ve özel klasör tercihi uygulama yeniden açıldığında korunur. **Varsayılanı Kullan** özel klasör tercihini temizler ve her paylaşımın kendi `#recycle` yoluna döner. Birden fazla paylaşım içeren taramada özel klasör sadece bulunduğu paylaşımın dosyalarını kabul eder. NAS kutusunun izinleri ve saklama süresi sunucu ayarlarına bağlıdır. Ayırma ve NAS çöp klasörleri paylaşımda yer kullanmaya devam eder.
+
+**Taşıma Geçmişi → Geri Al** ile bir işlemi özgün konumuna döndür. Özgün yol doluysa mevcut dosya korunur ve kayıt yeniden denemek için kalır. Geri alma, taşınmış dosyaya, özgün klasöre ve özgün hacme erişim gerektirir. Uygulama kapatılıp açıldığında taşıma geçmişi kalır.
+
+Tarama sonrası değişen dosyalar, gruptaki korunacak kopyası kaybolan dosyalar ve aynı adlı eşlikçisi bulunan öğeler sorun olarak gösterilir. Başarılı dosyalar geçmişe girer. Kısmi işlemlerde kalan adaylar sonuçlarda incelenebilir.
+
+## Sınırlar ve açık kararlar
+
+- Şu anki görsel ölçüm farklı boyut ve biçimdeki aynı kareyi hedefler. Belirgin kadraj değişiklikleri ve seri çekimler ayrı değerlendirme ister.
+- Önizleme ve teknik öznitelikler macOS’un ilgili biçimi okuyabilmesine bağlıdır. Gömülü bilgi eksikse önizleme paneli mevcut dosya bilgilerini gösterir.
+- Live Photo ve RAW eşlikçilerinin birlikte taşınması, hatırlanan kaynak ve tarama oturumları, korunan kaynak klasörler ve Apple Photos arşivi sonraki ürün kararlarıdır.
+- Doğrulanan SMB ve açık NFS senaryoları [Doğrulama](Validation.md) sayfasında kayıtlıdır.

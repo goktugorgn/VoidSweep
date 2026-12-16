@@ -8,16 +8,30 @@
 swift --version
 xcrun --sdk macosx --show-sdk-version
 swift build
-swift test --disable-xctest
+swift test --disable-xctest --no-parallel
 ./scripts/build-app.sh -c release
 open dist/VoidSweep.app
 ```
 
-Giriş ortamı macOS 27.2.1, Apple Swift 6.4.2 ve macOS 27.2 SDK. Tam Xcode yoksa Command Line Tools yeterli. Xcode varsa `Package.swift` üzerinden paketi aç. Xcode kurulumunun varlığını ve etkin geliştirici yolunu ayrı ayrı kontrol etmek için `xcode-select -p` ve `xcodebuild -version` kullanılabilir.
+Doğrulanan ortam macOS 27.2.1, Apple Swift 6.4.2 ve macOS 27.2 SDK. Uygulamanın minimum macOS hedefi 27.0. Command Line Tools yeterli. Xcode ile çalışırken `Package.swift` dosyasını aç. Etkin geliştirici yolunu `xcode-select -p` ile kontrol et.
 
-Finder’dan açılacak uygulama `dist/VoidSweep.app` altında oluşur. Ad hoc imza yerel çalıştırma içindir. `.build/`, `dist/` ve kullanıcıya ait editör durumu Git’e eklenmez.
+Finder’dan açılacak uygulama `dist/VoidSweep.app` altında oluşur. Ad hoc imza yerel çalıştırma içindir. `.build/`, `dist/`, kullanıcıya ait Obsidian ayarları, test fotoğrafları ve yerel geri alma kayıtları Git’e eklenmez.
 
 Simge değiştirilirken kökteki `VoidSweep.png` ile birlikte `scripts/VoidSweep.icns` güncellenir. macOS’un `iconutil` aracı 16, 32, 128, 256 ve 512 noktalık standart ve 2× PNG’lerden oluşan bir `.iconset` dizinini `.icns` dosyasına dönüştürür. Paketleme betiği hazır simgeyi uygulamaya ekler.
+
+## Paket kontrolü
+
+Sürüm ve derleme numarası `scripts/Info.plist` içinden gelir. Sürüm değiştiğinde `Dashboard.md`, `Status.md` ve `Validation.md` içindeki güncel kayıtları paketle eşleştir.
+
+```sh
+plutil -lint dist/VoidSweep.app/Contents/Info.plist
+codesign --verify --strict dist/VoidSweep.app
+cmp scripts/VoidSweep.icns dist/VoidSweep.app/Contents/Resources/VoidSweep.icns
+/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+  -c 'Print :CFBundleVersion' -c 'Print :LSMinimumSystemVersion' \
+  dist/VoidSweep.app/Contents/Info.plist
+file dist/VoidSweep.app/Contents/MacOS/VoidSweep
+```
 
 ## Yönetilen çalışma alanı
 
@@ -28,17 +42,23 @@ mkdir -p .build/clang-cache
 export CLANG_MODULE_CACHE_PATH="$PWD/.build/clang-cache"
 export SWIFTPM_MODULECACHE_OVERRIDE="$CLANG_MODULE_CACHE_PATH"
 
-swift test --disable-xctest --disable-sandbox --cache-path .build/swiftpm-cache \
-  --config-path .build/swiftpm-config --security-path .build/swiftpm-security
+swift test --scratch-path .build/cleanup-tests --disable-xctest --no-parallel \
+  --disable-sandbox --cache-path .build/swiftpm-cache \
+  --config-path .build/swiftpm-config --security-path .build/swiftpm-security \
+  -Xswiftc -load-plugin-library \
+  -Xswiftc "$(xcode-select -p)/usr/lib/swift/host/plugins/testing/libTestingMacros.dylib"
 
-./scripts/build-app.sh -c release -debug-info-format none --disable-sandbox --cache-path .build/swiftpm-cache \
+./scripts/build-app.sh -c release -debug-info-format none --disable-sandbox \
+  --cache-path .build/swiftpm-cache \
   --config-path .build/swiftpm-config --security-path .build/swiftpm-security
 ```
+
+Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi. Makro yükleme parametresi Command Line Tools’un `TestingMacros` kütüphanesini açıkça gösterir. Yönetilen ortamda release sembol üretimi `dsymutil` hatası verirse `-debug-info-format none` yerel release paketini üretmeye yeter.
 
 ## Yerel arayüz denemesi
 
 - Geçici bir kökte gerçek bir PNG/JPEG, onun yeniden adlandırılmış kopyaları ve farklı boyutta bir fotoğraf kullan. Kopyalardan birini alt klasöre koy.
-- Seçiciden kökü ekle. Tara ve yalnızca beklenen dosyaların tek grupta belirdiğini gör. Sağ paneli ve `Space` ile Quick Look’u dene.
+- Seçiciden kökü ekle, eşiği %100’e getir ve tara. Yalnızca beklenen dosyaların aynı grupta belirdiğini gör. Sağ paneli ve `Space` ile Quick Look’u dene.
 - Aynı içerikli iki fotoğraf ve iki video oluştur. Her çiftte bir dosyanın değiştirilme zamanını ileri al. Öznitelikleri ve **Otomatik İşaretle** ile eski kopyaların işaretlendiğini kontrol et. Otomatik işaretlemeyi geri al ve **Bu Kopyayı Koru** ile bir grubun seçimini değiştir.
 - En az üç kopyalı bir grupta tek tıklama, `Shift` ile aralık, `⌘` ile ayrı seçim ve işaretlemeyi dene. Tam grubu seçip işaretlediğinde bir dosyanın işaretsiz kalmasını kontrol et.
 - Klasör çıkarıldığında ve yeniden tarama başladığında önceki seçimlerin temizlendiğini doğrula. Sorunlu kaynak testinde diğer kaynakların sonuçlarını ve sorun ayrıntılarını kontrol et.
@@ -46,20 +66,26 @@ swift test --disable-xctest --disable-sandbox --cache-path .build/swiftpm-cache 
 ## Görsel benzerlik denemesi
 
 - Bir büyük PNG, birebir kopyası, daha küçük JPEG dışa aktarımı ve farklı içerikte bir fotoğrafla küçük bir test klasörü hazırla.
-- %100’de yalnız birebir PNG çiftini gör. Kaydırıcıyı %90’a getir ve JPEG’in üç dosyalı benzer gruba katıldığını kontrol et. %100’e dönüp tekrar %90’a inerken yeni klasör taraması gerekmemeli.
+- %100’de yalnız birebir PNG çiftini gör. Kaydırıcıyı %90’a getir ve JPEG’in üç dosyalı benzer gruba katıldığını kontrol et. %100’e dönüp %10’a kadar in. Hazır görsel izlerle yeni klasör taraması başlamadan grup geri gelmeli. Geniş eşiğin ilgisiz görselleri de eşleştirebileceğini hesaba kat.
 - Daha küçük JPEG’e daha yeni bir dosya zamanı ver. **Otomatik İşaretle** ile benzer grupta büyük PNG’nin korunduğunu doğrula. Eşik değişince önceki işaretler temizlenmeli.
 
 ## Taşıma ve geri alma denemesi
 
 - Kendi oluşturduğun bir yerel kopyayı işaretleyip **İşaretlileri Taşı** ile Mac Çöp Sepeti’ne gönder. Özgün klasörü kontrol et, uygulamayı yeniden aç ve **Taşıma Geçmişi** üzerinden geri al. Dosya içeriğinin aynı kaldığını doğrula.
 - Geri alma başarısızlık denemesi için özgün konuma farklı içerikte bir test dosyası koy. Geri alma bu dosyayı korumalı. Deneme dosyasını başka bir yere taşıdıktan sonra kaydı yeniden dene.
-- SwiftPM’in Command Line Tools ile artımlı derlemesi `TestingMacros` hatası verirse mevcut araç setindeki eklentiyi test komutuna açıkça ver. Test komutuna `-Xswiftc -load-plugin-library -Xswiftc "$(xcode-select -p)/usr/lib/swift/host/plugins/testing/libTestingMacros.dylib"` ekle.
-- Bu geliştirme oturumunda paralel Swift Testing çalıştırması takılırsa doğrulama için `--no-parallel` kullanılabilir. Gerçek medya ve 5.000 grup testleri bu seçenekle geçti.
 
-## SMB/NFS denemesi
+## SMB ve NFS denemesi
 
 - Mac’e bağlı, değiştirmeye yetkin olduğun bir deneme paylaşımında küçük bir klasör seç. Beklenen kopyaları yereldeki sonuçla karşılaştır.
 - Yazılabilir `#recycle` bulunan bir SMB test paylaşımı kullan. Bir kopyayı **Paylaşımın Çöp Kutusu** ile taşı ve özgün konumuna geri al. Ayırma klasörüyle ve **Klasör Seç** ile gösterilen farklı bir mevcut klasörle tekrar et. Her üçünde de hedef yolunu, korunan kopyayı ve geri gelen dosyanın içeriğini denetle.
 - Çöp kutusu kapalı veya erişimi kısıtlı bir test paylaşımında çöp seçeneğinin bir dosya sorunu ürettiğini ve kaynağın yerinde kaldığını kontrol et. Aynı paylaşımda yazılabilir bir kökte ayırma seçeneğini dene.
-- Yalnız ağ kökünü, ardından yerel ve ağ köklerini birlikte tara. Okuma izni eksik bir alt klasör ve bağlantı kesintisi için görünür sorun kaydı ile iptali dene.
-- Yaklaşık 150 GB gerçek arşivle ilk ölçümde protokolü, ağ bağlantısını, dosya sayısını, aday sayısını, keşif ve karşılaştırma sürelerini ve gözlenen bellek kullanımını kaydet. Sonraki iyileştirmeleri bu ölçüme dayandır.
+- Yalnız ağ kökünü, ardından yerel ve ağ köklerini birlikte tara. Okuma izni eksik bir alt klasörde sorun kaydını kontrol et. Aynı paylaşımda taramayı iptal etmeyi dene.
+- NFS için önce ayırma ve geri alma denemesini yap. Paylaşım görünür ve yazılabilir bir çöp dizini sunuyorsa o hedefi de dene.
+- Bağlantı kesilmesini yalnız test dosyalarıyla dene. Sorunları ve Taşıma Geçmişi’ndeki kalan kayıtları gözle. Aynı paylaşımı aynı bağlama yoluna yeniden bağla ve uygun kayıtları yeniden dene. Ağ I/O’su beklemedeyken iptalin gecikebileceğini hesaba kat. Sonucu protokol ve uygulama sürümüyle [Doğrulama](Validation.md) sayfasına ekle.
+
+## Büyük arşiv ölçümü
+
+1. Kullanıcının seçtiği yaklaşık 150 GB arşiv kökünü, protokolü, bağlantı türünü, sürümü ve soğuk ya da sıcak ilk çalıştırma koşulunu kaydet. Ölçüm için dosya taşıma adımı gerekmez.
+2. Yeni oturumda eşiği %100’e getirip tara. Keşiften karşılaştırmaya geçişi ve sonuçların görünme zamanını işaretle. Görünür dosya, grup ve sorun sayılarını kaydet.
+3. Aynı sonuçlarda ilk kez %90’a inerek görsel iz hazırlama süresini ölç. Hazırlık tamamlandığında %100, %90, %75 ve %10 arasında geçip hazır izlerle gruplama süresini ve grup sayısını kaydet.
+4. Etkinlik Monitörü’nde süreç belleğinin tepe değerini gözle. Temsilî dosya çiftlerinde kaçırılan ve ilgisiz eşleşmeleri, kullanılan biçimleri ve okuma hatalarını örnekle. Sonuçları [Doğrulama](Validation.md) sayfasına işle.

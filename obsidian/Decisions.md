@@ -1,49 +1,37 @@
 # Karar kaydı
 
-[Dashboard](Dashboard.md)
+[Dashboard](Dashboard.md) · Güncel davranış için [Ürün](Product.md) ve [Mimari](Architecture.md)
 
-## 2026-12-16 · İlk sürümde birebir eşleşme
+## 0.4.0 · Görsel benzerlik ve kalite sırası · 2026-12-16
 
-Kullanıcı ilk sürümün birebir fotoğraf kopyalarıyla sınırlı olmasını seçti. Dosya boyutu eşleşmesi, parça parça SHA-256 ve okuma sırasında değişiklik tespiti uygulanıyor. Dosya adı eşleşme ölçütü olarak kullanılmıyor. Görsel benzerlik sırasında Vision feature print ve gerekiyorsa bir Core ML modeli, gerçek örneklerle kıyaslanacak. Neural Engine’in katkısı ancak o ölçümden sonra belirlenebilir.
+Kullanıcı farklı çözünürlük ve biçimdeki aynı fotoğrafları bulmak ve %10–%100 arasında eşik seçmek istedi. %100 bayt düzeyindeki SHA-256 gruplarına ayrıldı. %90, açılıştaki varsayılan görsel eşik. Image I/O ile yönü düzeltilen küçük görseller üzerinden DCT izi ve renk farkı hesaplanıyor. Görsel izler oturumda saklanıyor ve eşik değiştiğinde tekrar kullanılıyor. Benzer gruptaki her varyantın referans dosyaya doğrudan eşleşmesi gerekiyor.
 
-## 2026-12-16 · macOS’a bağlı ağ klasörleri
+Benzer grupta kalite sırası piksel sayısı, tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme zamanı. Birebir gruplar en son değiştirilen dosyayı koruyor. Video karşılaştırması birebir içerikle sürüyor. Kullanıcı Apple Neural Engine’in katkısını değerlendirmeyi önerdi. Mevcut algoritma Image I/O ve Swift hesaplaması kullanıyor. Vision feature print veya Core ML, gerçek fotoğraf örnekleri ve süre ölçümleriyle kıyaslanabilecek seçenekler.
 
-Finder veya macOS ile bağlanan SMB ve NFS paylaşımları, standart klasör seçicisi üzerinden tarama kökü olur. Bu uygulama kararı kimlik doğrulama ve mount yönetimini macOS’a bırakır. Paylaşım izinleri, bağlantı kesintisi ve gerçek ağ performansı ayrı deneme gerektirir.
+Kullanıcı hazır `.app` paketini `dist/` altında istedi. Paketleme betiği `dist/VoidSweep.app` üretiyor. Yerel derleme ad hoc imzalı.
 
-## 2026-12-16 · Yerel arayüz ve inceleme önce
+## 0.3.1 · Uygulama simgesi · 2026-12-16
 
-Kullanıcı estetik ve yerleşim kararlarını devretti. SwiftUI’de üç bölmeli pencere seçildi. Sonuç listesinin yerel seçimi, kaldırma işaretlerinden ayrı tutuluyor. Quick Look ve Finder işlemleri macOS üzerinden çalışıyor. İlk kabul edilen dönüm noktası tarama ve inceleme. Dosya taşıma, geri alma ve eşlikçi dosya davranışı açık ürün kararı.
+Kullanıcının verdiği `VoidSweep.png` özgün kaynak olarak saklanıyor. macOS için dönüştürülmüş `scripts/VoidSweep.icns` paketlemede kullanılıyor.
 
-## 2026-12-16 · Geri alınabilir taşıma ve NAS hedefi
+## 0.3.0 · Medya önizleme ve toplu işaretleme · 2026-12-16
 
-Kullanıcı, Mac’te Çöp Sepeti ve NAS’ta aynı paylaşımda saklama ile iki tarafta geri alma istedi. Synology DS223 kullandığını ve DSM Çöp Kutusu zaten açıksa bundan yararlanmak istediğini belirtti. Synology `#recycle` varsayılan hedef, ayrı `.VoidSweep-Quarantine` klasörü seçilebilir. Tercih cihazda saklanır.
+Kullanıcı binlerce sonucu tek tek işaretlemek yerine her grupta en iyi ve en yeni dosyayı korumak istedi. İlk uygulamada birebir grupların teknik özellikleri aynı olduğu için dosya değiştirilme zamanı kullanıldı. Önizleme seçimi ve taşıma işaretleri ayrı kaldı. Kullanıcı otomatik işaretlemeyi geri alabiliyor veya grupta korunacak dosyayı elle değiştirebiliyor.
 
-NAS Çöp Kutusu için mevcut ve erişilebilir `#recycle` altına açık dosya taşıması seçildi. Böylece uygulama saklanan yolu bilir ve DSM’nin silme isteği için nasıl davranacağını varsaymadan geri alabilir. `#recycle` mevcut değilse ya da yazılamıyorsa sorun dosya bazında gösterilir. Uygulamanın kendi dizini `#recycle/VoidSweep` altında açılır.
+Teknik bilgiler seçilen sonuç için arka planda okunuyor. Videoda yön dönüşümü çözünürlüğe uygulanıyor. Eşlikçi olabilecek aynı adlı fotoğraf, video ve yan dosyalar taşıma sırasında korunuyor.
 
-Geri alma kaydı dosya bazında ve yereldir. Birden çok toplu işlem ayrı ayrı geri alınabilir. Aynı adlı mevcut özgün hedef korunur. Aynı adlı eşlikçi dosyaları olan fotoğraflar, çiftlerin nasıl taşınacağı ayrıca kararlaştırılana kadar işlem sonucunda kullanıcı incelemesine bırakılır.
+## 0.2.1 · Marka bağımsız ağ hedefi · 2026-12-16
 
-## 2026-12-16 · Marka bağımsız ağ çöp klasörü
+Kullanıcı bir Synology DS223 kullandığını, uygulamanın farklı NAS markalarında da çalışması gerektiğini belirtti. **Paylaşımın Çöp Kutusu** mevcut `#recycle` klasörünü varsayılan olarak kullanır. Farklı bir mevcut çöp klasörü de gösterilebilir. Özel hedef için aynı bağlı hacim doğrulanır. Kullanıcının hedef ve klasör tercihi yerelde saklanır.
 
-DS223 üzerindeki SMB testinde iki NAS hedefi de çalıştı. Kullanıcı bu özelliğin herhangi bir NAS markasında kullanılabilmesini istedi. Arayüzde hedef **Paylaşımın Çöp Kutusu** olarak adlandırıldı. Var olan `#recycle` varsayılan hedef olarak kullanılır. Farklı bir mevcut klasör dosya seçiciden gösterilebilir. Özel hedef için aynı bağlı paylaşım doğrulanır ve ayırma seçeneği de kullanılabilir. Önceki NAS hedefi tercihi 0.2.1’de korunur.
+## 0.2.0 · Taşıma ve geri alma · 2026-12-16
 
-Özel hedefin yolu yerel tercih olarak saklanır ve sonraki taramalarda o klasör atlanır. Bu hedefin içinde VoidSweep’in kendi gizli alt klasörü bulunur.
+Kullanıcı yerelde Mac Çöp Sepeti, NAS’ta mevcut paylaşım çöp klasörü veya aynı paylaşımda isteğe bağlı ayırma ve her hedef için geri alma istedi. NAS’ta VoidSweep’in hedefe doğrudan taşıması, hedef yolu taşıma başlamadan geri alma kaydına yazmasına olanak verir. Hedef yoksa veya kullanılamıyorsa dosya bazında sorun bildirilir. Taşıma Geçmişi işlemleri ayrı gruplar halinde tutar. Özgün konumda bulunan aynı adlı başka bir dosya korunur.
 
-## 2026-12-16 · Medya bilgileri ve otomatik işaretleme
+## 0.1.0 · Başlangıç kapsamı ve proje yapısı · 2026-12-16
 
-Kullanıcı binlerce sonucu tek tek işaretlemek yerine her grupta en iyi ve en yeni dosyayı korumak istedi. Tarama birebir fotoğraf ve video kopyalarını içerir. Bir birebir grupta çözünürlük ve gömülü çekim zamanı eşit olduğundan otomatik seçim en yeni dosya değiştirilme zamanına dayanır. Eşitlikte mevcut sonuç sırasındaki ilk dosya korunur. Tek adım tüm grupların işaretlerini günceller. Önceki işaretler, yeni bir elle düzenleme veya dosya işlemi yapılana kadar geri alınabilir.
+İlk dönüm noktası kullanıcının seçtiği klasörlerde birebir fotoğraf kopyalarını bulma, önizleme ve işaretlemeydi. Tarama, dosyaları adlarından bağımsız olarak boyut ve SHA-256 özetiyle karşılaştırır. Kullanıcı görsel tasarımı devretti ve SwiftUI’nin üç bölmeli yerleşimiyle Finder tarzı seçim uygulandı.
 
-Video ve fotoğraf öznitelikleri, seçilen sonuç için arka planda okunur. Aynı medya türündeki birebir kopyalar başarılı okumanın sonucunu paylaşır. Videolarda yön dönüşümü çözünürlüğe uygulanır. Fotoğrafa eşlik eden video ve videoya eşlik eden fotoğraf taşıma sırasında korunur.
+Finder veya macOS üzerinden bağlı SMB/NFS paylaşımları standart klasör seçicisinde kaynak olur. Kimlik doğrulama ve paylaşım bağlama macOS’a bırakılır. SwiftPM, bağımlılıksız proje ve Command Line Tools ile derlenebilirlik için seçildi. Yerel uygulama paketi SwiftPM çıktısından oluşturulur. Başka Mac’lere dağıtım için kimlik ve noter onayı ayrı ürün kararıdır.
 
-## 2026-12-16 · Görsel benzerlik ve kalite sırası
-
-Kullanıcı aynı fotoğrafın farklı çözünürlük ve biçimdeki sürümlerini gruplamak için %10–%100 kaydırıcı istedi. %100 bayt düzeyindeki SHA-256 eşleşmelerine ayrıldı. %90 varsayılan görsel eşik. Algısal iz ve renk farkına dayalı skor yalnızca fotoğraflar için oluşturulur, tarama oturumunda saklanır ve eşik değişikliklerinde kullanılır. Gruplar en iyi referansa doğrudan eşleşme şartıyla kurulur.
-
-Benzer gruplarda kalite sırası piksel sayısı, tanınan RAW/kayıpsız biçim, bit derinliği ve değiştirilme zamanı olarak seçildi. Bu ölçütler teknik özelliklerden hesaplanır. Birebir gruplarda önceki en son değiştirileni koruma davranışı sürer.
-
-Derlenmiş yerel uygulama artık `dist/VoidSweep.app` altında paketlenir.
-
-## 2026-12-16 · Swift Package Manager ve Obsidian
-
-Boş projede SwiftPM seçildi. Başlangıç makinesinde Swift 6.4.2 ile macOS 27.2 SDK’sı Command Line Tools üzerinden erişilebilir durumdaydı. Swift kaynakları tek yerde kalır. Paket yapısı Xcode’a açılabilir ve yerel paketleme betiği Finder için ad hoc imzalı bir uygulama oluşturur. Dağıtım kimliği ve noter onayı, dağıtım kararı verildiğinde ele alınır.
-
-`obsidian/` insan ve ajan için ortak proje hafızasıdır. Markdown bağlantıları Git web arayüzü, sıradan editörler ve Obsidian ile uyumludur. Ajan giriş noktası kök `AGENTS.md` dosyasıdır. Kişisel Obsidian pencere yerleşimi Git dışında tutulur.
+`obsidian/` insan ve ajan için ortak proje hafızası olarak Git’te tutulur. Kökteki `AGENTS.md` devir girişidir. Kişisel Obsidian pencere durumu yerelde tutulur.

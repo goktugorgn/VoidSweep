@@ -7,6 +7,7 @@
 | Konum | Sorumluluk |
 | --- | --- |
 | `Package.swift` | macOS 27 hedefi, çalıştırılabilir uygulama, çekirdek ve test hedefleri |
+| `Sources/VoidSweep/VoidSweepApp.swift` | Tek ana pencere ve uygulama giriş noktası |
 | `Sources/VoidSweepCore/ExactDuplicateScanner.swift` | Klasör keşfi, boyuta göre aday seçimi, SHA-256, sorun ve ilerleme kaydı |
 | `Sources/VoidSweepCore/PhotoFingerprint.swift` | EXIF yönü uygulanmış küçük görsel, algısal piksel izi ve kalite bilgisi |
 | `Sources/VoidSweepCore/PhotoSimilarityIndex.swift` | Oturumluk görsel iz önbelleği ve eşiğe göre referans kopyalar etrafında gruplama |
@@ -22,24 +23,35 @@
 | `Sources/VoidSweep/SweepModel.swift` | Klasör seçimi, arka plan taraması, iptal, sonuç oturumu ve listede seçili fotoğraf |
 | `Sources/VoidSweep/SweepWindow.swift` | Kaynaklar, gruplu sonuç listesi, önizleme, Quick Look ve hata paneli |
 | `Sources/VoidSweep/ThumbnailView.swift` | Görünür öğeler için Quick Look küçük görseli ve bellek önbelleği |
-| `scripts/build-app.sh` | Yerel .app oluşturma, macOS simgesini pakete ekleme ve ad hoc imza |
+| `scripts/build-app.sh`, `scripts/Info.plist` | Yerel `.app` paketi, sürüm bilgisi, simge kaydı ve ad hoc imza |
 | `VoidSweep.png`, `scripts/VoidSweep.icns` | Özgün uygulama görseli ve macOS için standart ve Retina boyutlarını içeren simge kaynağı |
-| `Tests/VoidSweepCoreTests/` | Birebir kopya, sorun, iptal ve işaretleme testi |
+| `Tests/VoidSweepCoreTests/` | Birebir tarama, görsel benzerlik, medya öznitelikleri, işaretleme, taşıma ve geri alma testleri |
+
+## Oturum ve kalıcı durum
+
+| Veri | Yaşam süresi |
+| --- | --- |
+| Kaynak klasörleri, eşik, sonuçlar, satır seçimi ve işaretler | Ana pencerenin `SweepModel` oturumu. Yeni oturum %90 ile açılır. |
+| Görsel izler ve teknik öznitelikler | Tarama oturumu boyunca bellekte tutulur. Quick Look küçük görselleri ayrıca piksel bayt maliyetiyle 64 MiB sınırı ayarlanmış bir `NSCache` kullanır. |
+| NAS hedefi ve özel çöp klasörü | `com.voidsweep.app` tercihlerinde `nasCleanupDestination` ve `nasRecycleFolder`. Paylaşım çöpünün eski `synologyRecycle` değeri tercih uyumluluğu için korunur. |
+| Taşıma ve geri alma kayıtları | `~/Library/Application Support/VoidSweep/Undo/` altında dosya başına kayıt. Uygulama yeniden açılınca okunur. |
+
+`SweepModel` ana aktörde çalışır. Tarama ve görsel gruplama ayrı görevlerde, taşıma ve geri alma `CleanupService` aktöründe yürür. Model işlem kimlikleriyle iptal edilmiş veya artık geçerli olmayan arka plan sonuçlarını süzer.
 
 ## Dosya tarama akışı
 
 - Kullanıcının seçtiği klasörler, uygulamanın tarama sınırıdır. Arka plan taraması kökleri standartlaştırır, aynı URL’yi bir kere sayar ve klasörleri alt klasörleriyle dolaşır.
 - Dosyanın uzantısını UTType ve bilinen kamera RAW uzantıları üzerinden değerlendirir. Normal, boş olmayan fotoğraf ve video dosyalarını aday kabul eder. Gizli girişler, paket içi dosyalar, Çöp Sepeti ve ayırma klasörleri ile tarama içinde karşılaşılan sembolik bağlantılar kapsam dışıdır. Ayarlanmış özel NAS çöp klasörü de atlanır. Tarama dosya içeriğine yazmaz.
-- Önce boyutları toplar. Aynı boyuttaki kümelerde her dosyayı bir defada en fazla 1 MiB okuyarak ayrı ayrı hash’ler. Açılan dosyanın ve yoldaki son konumun kimlik, boyut ve zaman bilgileri okuma etrafında doğrulanır. Birebir eşleşme SHA-256 özeti üzerinden yapılır. Fotoğraf adayları, görsel taramanın aynı dosya listesini kullanabilmesi için oturumda tutulur.
+- Önce boyutları toplar. Aynı boyuttaki kümeleri CryptoKit SHA-256 ile, 1 MiB’lık bloklar halinde okur. Açılan dosyanın ve yoldaki son konumun kimlik, boyut ve zaman bilgileri okuma etrafında doğrulanır. Birebir grupların anahtarı bayt boyutu ve SHA-256 özetidir. Fotoğraf adayları görsel tarama için oturumda tutulur.
 - Tamamlanan sonuçlar toplu olarak ana aktöre gelir. İlerleme sınırlandırılmış sıklıkta yayınlanır. Sorun sayısı tam, sorun ayrıntıları en fazla ilk 250 kayıt kadardır. Tek dosya okuma sorunu, diğer kaynaklardaki doğru sonuçların gösterilmesini engellemez.
-- İptal klasör girişleri ve okuma blokları arasında kontrol edilir. İşletim sisteminin beklettiği ağ okuması bitene kadar iptal bekleyebilir. İlk sürümde okuma sıralıdır. Gerçek NAS ölçümü, paralellik veya parça imzasına ihtiyaç olup olmadığını belirleyecek.
+- İptal klasör girişleri ve okuma blokları arasında kontrol edilir. İşletim sisteminin beklettiği ağ okuması bitene kadar iptal bekleyebilir. Okuma sıralıdır. Gerçek NAS ölçümü, paralellik veya parça imzasına ihtiyaç olup olmadığını belirleyecek.
 
 ## Görsel benzerlik
 
-- Uygulama %100’de yalnızca birebir grupları döndürür. İlk kez daha düşük bir eşik kullanıldığında her fotoğraf temsilcisi için 32 × 32 sRGB örneği, 63 bit DCT izi ve 8 × 8 renk özeti hazırlanır. Birebir grupların içerikleri ortak olduğu için görsel iz için okunabilen tek bir temsilci yeterlidir.
-- Skor, Hamming uzaklığı ve ortalama renk farkını birlikte kullanır. Oran farkı belirgin olan fotoğraflar ayrılır. Görsel skor en fazla %99 olabilir ve karşılaştırma eşiğini belirler.
-- Adaylar kalite sırasıyla ele alınır. Her benzer grup, eşiği doğrudan geçen bir referans fotoğrafın çevresinde oluşturulur. Hamming uzaklığına göre arama, skora ulaşamayacak referansları eler. Bir dosya aynı anda yalnızca bir sonuç grubunda bulunur.
-- Kaydırıcı önbellekteki görsel izleri kullanır. Eşik değiştiğinde önceki işaretler temizlenir. Taşıma ve geri alma, mevcut görsel izlerden grupları günceller.
+- Uygulama %100’de yalnızca birebir grupları döndürür. Daha düşük bir eşikte Image I/O, yön bilgisi uygulanmış en çok 128 piksellik küçük görsel üretir. Beyaz zemin üzerine 32 × 32 sRGB’ye indirgenen örnekten 63 bit DCT izi ve 8 × 8 renk özeti çıkar. Birebir grup başına okunabilen tek bir temsilci yeterlidir. Kodek ve biçim desteği macOS üzerindeki Image I/O desteğine bağlıdır.
+- Skor, ağırlıklı Hamming uzaklığı ile ortalama renk farkını kullanır. En-boy oranlarının logaritmik farkı 0,18’i aşarsa skor sıfırdır. Görsel skor en fazla %99’dur. Bu ölçek uygulamaya özgüdür ve olasılık olarak kalibre edilmemiştir. Video içerikleri görsel karşılaştırmaya girmez.
+- Adaylar kalite sırasıyla ele alınır. Hamming indeksi eşiğe ulaşabilecek referansları bulur. Birden çok referans uygunsa önce doğrudan skoru daha yüksek olan, sonra kalite sırasındaki ilk referans seçilir. Dolaylı eşleşme grupları zincir halinde birleştirmez. Bir dosya aynı anda yalnızca bir grupta bulunur.
+- Kaydırıcı hazır görsel izleri kullanır. Eşik değişince mevcut işaretler ve otomatik işaretleme geri alma durumu temizlenir. Taşıma ve geri alma mevcut görsel izlerle grupları günceller. Görsel aşama başarısız olursa uygulama durumu bildirip %100 sonuçlarına döner.
 
 ## İnceleme ve güvenilirlik
 
@@ -49,8 +61,8 @@ Sağ panel öznitelikleri istek üzerine arka planda okur. Okunan dosyanın anl�
 
 ## Taşıma ve geri alma
 
-- `CleanupService` işleri ana aktör dışında yürütür. Fotoğraf ve en az bir işaretsiz kopyası, taşıma öncesi tarama anındaki dosya kimliğiyle doğrulanır. Eşlikçi tespiti aynı dosya kök adındaki fotoğraf, video, XMP ve AAE gibi olası bağlı öğelere bakar.
+- `CleanupService` işleri ana aktör dışında yürütür. Taşınacak medya ve en az bir işaretsiz kopyası, taşıma öncesi tarama anındaki dosya kimliğiyle doğrulanır. Eşlikçi tespiti aynı dizinde dosya adına ve bilinen uzantılara bakar. Olası eşlikçi bulunduğunda ilgili dosya taşınmaz.
 - Yerel hedef `FileManager.trashItem` ile bulunur. NAS hedefi, bağlı hacim kimliği kullanılarak aynı paylaşımda ayrılır. Varsayılan çöp hedefi `#recycle/VoidSweep`. Özel çöp klasörü mevcut bir dizin olmalı ve aynı bağlı hacimde açılmalıdır. VoidSweep burada `.VoidSweep-Recycle` altında çalışır. Benzersiz alt klasörler aynı adlı dosyaların çakışmasını önler. Hacim destekliyorsa `renamex_np` hedefi atomik olarak korur. Diğer hacimlerde her iki yolun aynı bağlı hacimde olduğu tekrar kontrol edilir ve Foundation taşıma API’si kullanılır.
 - Her dosyanın özgün yolu, kimliği, hedefi ve toplu işlem kimliği `~/Library/Application Support/VoidSweep/Undo/` içinde atomik JSON kaydında saklanır. NAS hedefi harekete geçmeden bilinir ve kayda yazılır. Yerelde Çöp Sepeti URL’si macOS dönüşünde kaydedilir. Süreç tam bu iki adım arasında kapanırsa hedefin bulunması için Finder gerekebilir. Günlük kilidi, aynı uygulama verisiyle eşzamanlı dosya taşıma girişimlerini sıralar.
-- Geri alma özgün klasörü ve bağlı hacmi doğrular. Hedefteki dosya kaybolmuş, değişmiş veya özgün yol dolmuşsa dosya bazında sorun kaydı kalır. Yeniden bağlanan NAS aynı mount yolunda ve aynı paylaşım kimliğiyle erişilebilir olmalıdır.
+- Geri alma özgün klasörü ve bağlı hacmi doğrular. Hedefteki dosya kaybolmuş, değişmiş veya özgün yol başka bir dosya tarafından kullanılıyorsa sorun bildirilir ve kayıt yeniden deneme için kalır. Önceki bir geri alma dosyayı zaten yerine koyduysa doğrulanan kayıt kapatılabilir. NAS yeniden bağlanırken aynı bağlama yolu ve paylaşım kimliği gerekir. Başarılı ağ geri alması yalnızca uygulamanın ilgili boş alt klasörünü kaldırır.
 - Başarılı taşımalar mevcut incelemeden düşer. Aynı tarama oturumu içinde geri alınan dosyalar yeniden görünür. Daha sonraki bir taramaya dönüldüyse sonuçları yenilemek için tekrar tarama yapılır.

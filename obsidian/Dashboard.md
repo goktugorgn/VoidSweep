@@ -1,23 +1,24 @@
 # VoidSweep Dashboard
 
-> **Amaç** · Mac ve SMB/NFS paylaşımlarındaki fotoğraf ve video arşivlerinde birebir kopyaları bulmak, karşılaştırmak ve Finder alışkanlıklarıyla topluca incelemek.
+Mac’te ve bağlı ağ paylaşımlarında birebir fotoğraf ve video kopyalarını ve benzer fotoğrafları bul, incele ve geri alınabilir biçimde taşı.
 
-| Başlık | Durum |
+| Başlık | Güncel durum |
 | --- | --- |
-| Hedef arşiv | Yaklaşık 150 GB. Birden çok klasör, JPEG/HEIC ve çeşitli RAW dosyaları. |
-| İnceleme | 0.4.0 · %10–%100 fotoğraf benzerliği, ayrı birebir ve benzer gruplar, kaliteye göre otomatik işaretleme. |
-| Hazır paket | `dist/VoidSweep.app` · İmzalı yerel release derlemesi. |
-| Temizlik | 0.2.1 · Mac Çöp Sepeti, paylaşımın mevcut çöp klasörü veya isteğe bağlı ayırma klasörü. DS223 üzerindeki SMB taşıma ve geri alma doğrulandı. |
-| Teknoloji | Swift 6.4, SwiftUI, AppKit, Quick Look, CryptoKit ve Swift Package Manager. |
+| Sürüm | **0.4.0**, build **6**. Yerel, ad hoc imzalı release paketi `dist/VoidSweep.app`. |
+| İnceleme | %10–%100 fotoğraf benzerliği, birebir ve benzer gruplar, teknik önizleme ve kaliteye göre otomatik işaretleme. |
+| Temizlik | Mac Çöp Sepeti, mevcut NAS çöp klasörü veya aynı paylaşımda ayırma klasörü. Özgün konuma geri alma. |
+| Son doğrulama | 16 sıralı çekirdek testi ve 0.4.0 masaüstü benzerlik denemesi. Önceki sürümlerde Synology DS223 üzerinde gerçek SMB taşıma ve geri alma. |
+| Açık doğrulamalar | Yaklaşık 150 GB arşivde performans, gerçek NFS ve bağlantı kesintisi. |
 
-## Nereden başlamalı?
+## Proje hafızası
 
-- [Durum ve devir notu](Status.md) yapılmış işi, doğrulamaları ve sıradaki adımı gösterir.
-- [Ürün kapsamı ve kullanım akışı](Product.md) ilk dönüm noktasını ve açık ürün kararlarını anlatır.
-- [Mimari](Architecture.md) kod haritasını, veri akışını ve davranış kurallarını gösterir.
-- [Karar kaydı](Decisions.md) tercihlerimizi ve gerekçelerini saklar.
-- [Geliştirme ve doğrulama](Development.md) derleme, paketleme, test ve NAS deneme adımlarını içerir.
+| Sayfa | İçerik |
+| --- | --- |
+| [Durum ve devir](Status.md) | Güncel sürüm, doğrulama özeti ve öncelikli işler |
+| [Ürün kapsamı](Product.md) | Kullanım, eşleşme ve kalite kuralları, taşıma ve geri alma |
+| [Mimari](Architecture.md) | Kod haritası, tarama, gruplama ve disk üzerindeki durum |
+| [Karar kaydı](Decisions.md) | Kullanıcı tercihleri, teknik kararlar ve önceki sürüm bağlamı |
+| [Geliştirme](Development.md) | Derleme, paketleme, test ve tekrar üretme adımları |
+| [Doğrulama](Validation.md) | Sürüme ve ortama göre gerçek test sonuçları |
 
-## Devralırken
-
-Önce [Durum ve devir notu](Status.md) ile [Karar kaydı](Decisions.md) dosyalarını oku. Sonra ilgili kapsam ve mimari sayfasından kodu bul. Çalışma sonunda durum, doğrulamalar ve sıradaki eylem kaydını güncelle. Ürün kararları değiştiğinde ilgili sayfaları birlikte güncelle.
+Projeyi devralırken kök [AGENTS.md](../AGENTS.md), [Durum](Status.md) ve güncel Git geçmişiyle başla. Ürünü açmak için [README](../README.md) veya [geliştirme adımlarını](Development.md) kullan.
