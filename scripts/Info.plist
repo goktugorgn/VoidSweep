@@ -8,6 +8,8 @@
     <string>VoidSweep</string>
     <key>CFBundleExecutable</key>
     <string>VoidSweep</string>
+    <key>CFBundleIconFile</key>
+    <string>VoidSweep.icns</string>
     <key>CFBundleIdentifier</key>
     <string>com.voidsweep.app</string>
     <key>CFBundleName</key>
@@ -15,9 +17,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.3.0</string>
+    <string>0.3.1</string>
     <key>CFBundleVersion</key>
-    <string>4</string>
+    <string>5</string>
     <key>LSMinimumSystemVersion</key>
     <string>27.0</string>
     <key>NSHighResolutionCapable</key>

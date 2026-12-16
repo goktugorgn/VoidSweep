@@ -17,6 +17,8 @@ Giriş ortamı macOS 27.2.1, Apple Swift 6.4.2 ve macOS 27.2 SDK. Tam Xcode yoks
 
 Finder’dan açılacak uygulama `.build/VoidSweep.app` altında oluşur. Ad hoc imza yerel çalıştırma içindir. `.build/` ve kullanıcıya ait editör durumu Git’e eklenmez.
 
+Simge değiştirilirken kökteki `VoidSweep.png` ile birlikte `scripts/VoidSweep.icns` güncellenir. macOS’un `iconutil` aracı 16, 32, 128, 256 ve 512 noktalık standart ve 2× PNG’lerden oluşan bir `.iconset` dizinini `.icns` dosyasına dönüştürür. Paketleme betiği hazır simgeyi uygulamaya ekler.
+
 ## Yönetilen çalışma alanı
 
 Ev dizinindeki derleyici önbellekleri yazmaya kapalıysa önbelleği depo içine yönlendir. İç süreç sandbox’ı bu ortamda kullanılamıyorsa bu bağımlılıksız paket için `--disable-sandbox` parametresi eklenebilir.

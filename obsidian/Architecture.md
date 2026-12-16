@@ -20,7 +20,8 @@
 | `Sources/VoidSweep/SweepModel.swift` | Klasör seçimi, arka plan taraması, iptal, sonuç oturumu ve listede seçili fotoğraf |
 | `Sources/VoidSweep/SweepWindow.swift` | Kaynaklar, gruplu sonuç listesi, önizleme, Quick Look ve hata paneli |
 | `Sources/VoidSweep/ThumbnailView.swift` | Görünür öğeler için Quick Look küçük görseli ve bellek önbelleği |
-| `scripts/build-app.sh` | Yerel .app oluşturma ve ad hoc imza |
+| `scripts/build-app.sh` | Yerel .app oluşturma, macOS simgesini pakete ekleme ve ad hoc imza |
+| `VoidSweep.png`, `scripts/VoidSweep.icns` | Özgün uygulama görseli ve macOS için standart ve Retina boyutlarını içeren simge kaynağı |
 | `Tests/VoidSweepCoreTests/` | Birebir kopya, sorun, iptal ve işaretleme testi |
 
 ## Dosya tarama akışı

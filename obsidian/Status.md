@@ -4,6 +4,7 @@
 
 ## Son tamamlanan çalışma
 
+- VoidSweep 0.3.1, kullanıcı tarafından verilen `VoidSweep.png` görselini Finder ve Dock uygulama simgesi olarak içeriyor.
 - VoidSweep 0.3.0, birebir fotoğraf ve video kopyalarını tarıyor. Önizlemede çözünürlük, biçim, dosya boyutu, tarih ve eldeki çekim bilgileri var. Videoda süre, kare hızı ve kodek de gösterilir.
 - **Otomatik İşaretle**, her birebir grupta en son değiştirilen dosyayı koruyup diğerlerini işaretler. Tarih de eşitse listedeki ilk dosya korunur. Önceki işaretler geri alınabilir ve **Bu Kopyayı Koru** ile grup kararı değiştirilebilir.
 - Ağ hedefi aynı paylaşımın mevcut çöp klasörü veya ayrı ayırma klasörü olabilir. Mac dosyaları Çöp Sepeti’ne gider. **Taşıma Geçmişi** özgün konuma geri alma sunar.
@@ -13,6 +14,7 @@
 
 | Kontrol | Sonuç |
 | --- | --- |
+| 0.3.1 · uygulama simgesi | `Info.plist` simge kaydı, paket içindeki `VoidSweep.icns` dosyası ve uygulama imzası doğrulandı. |
 | Paket ve araçlar | macOS 27.2.1, Swift 6.4.2, SDK 27.2 ve Command Line Tools ile derlendi. `Info.plist` ve ad hoc imza doğrulandı. |
 | Çekirdek testleri | 13 Swift Testing testi sıralı çalıştırmada geçti. 5.000 grupta otomatik işaretleme, eşit tarih, elle koruma, EXIF ve tek başına video taşıma ile eşlikçisi olan videonun korunması kapsandı. |
 | 0.3.0 · medya ve inceleme modeli | Sentetik PNG ve yönü 90° döndürülmüş MOV ile doğru çözünürlük ve video bilgileri okundu. Klasör taraması, otomatik işaretleme, işaretleri geri alma ve korunacak dosyayı değiştirme uygulamanın inceleme modeli üzerinden doğrulandı. |
