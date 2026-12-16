@@ -49,7 +49,7 @@ swift test --disable-xctest --disable-sandbox --cache-path .build/swiftpm-cache 
 ## SMB/NFS denemesi
 
 - Mac’e bağlı, değiştirmeye yetkin olduğun bir deneme paylaşımında küçük bir klasör seç. Beklenen kopyaları yereldeki sonuçla karşılaştır.
-- Synology DS223’te yazılabilir `#recycle` bulunan bir test paylaşımı kullan. Bir kopyayı önce Synology hedefiyle taşı ve özgün konumuna geri al. Aynı denemeyi ayırma klasörüyle tekrarla.
-- Çöp Kutusu kapalı veya erişimi kısıtlı bir test paylaşımında Synology seçeneğinin bir dosya sorunu ürettiğini ve kaynağın yerinde kaldığını kontrol et. Aynı paylaşımda yazılabilir bir kökte ayırma seçeneğini dene.
+- Yazılabilir `#recycle` bulunan bir SMB test paylaşımı kullan. Bir kopyayı **Paylaşımın Çöp Kutusu** ile taşı ve özgün konumuna geri al. Ayırma klasörüyle ve **Klasör Seç** ile gösterilen farklı bir mevcut klasörle tekrar et. Her üçünde de hedef yolunu, korunan kopyayı ve geri gelen dosyanın içeriğini denetle.
+- Çöp kutusu kapalı veya erişimi kısıtlı bir test paylaşımında çöp seçeneğinin bir dosya sorunu ürettiğini ve kaynağın yerinde kaldığını kontrol et. Aynı paylaşımda yazılabilir bir kökte ayırma seçeneğini dene.
 - Yalnız ağ kökünü, ardından yerel ve ağ köklerini birlikte tara. Okuma izni eksik bir alt klasör ve bağlantı kesintisi için görünür sorun kaydı ile iptali dene.
 - Yaklaşık 150 GB gerçek arşivle ilk ölçümde protokolü, ağ bağlantısını, dosya sayısını, aday sayısını, keşif ve karşılaştırma sürelerini ve gözlenen bellek kullanımını kaydet. Sonraki iyileştirmeleri bu ölçüme dayandır.

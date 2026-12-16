@@ -51,7 +51,8 @@ public actor CleanupService {
     }
 
     public func moveMarked(
-        _ marked: Set<URL>, in groups: [DuplicateGroup], nasDestination: NASCleanupDestination
+        _ marked: Set<URL>, in groups: [DuplicateGroup], nasDestination: NASCleanupDestination,
+        recycleFolder: URL? = nil
     ) throws -> CleanupResult {
         try journal.withLock {
             let batchID = UUID()
@@ -62,14 +63,22 @@ public actor CleanupService {
             for group in groups {
                 let moving = group.files.filter { marked.contains($0.id) }
                 guard !moving.isEmpty else { continue }
-                let keepers = group.files.filter { !marked.contains($0.id) }
+                let keepers = group.files.filter {
+                    !marked.contains($0.id) && !CleanupLocations.contains($0.url, in: recycleFolder)
+                }
 
                 for photo in moving {
                     do {
+                        guard !CleanupLocations.contains(photo.url, in: recycleFolder) else {
+                            throw CleanupError.alreadyInRecycle
+                        }
                         guard keepers.contains(where: isCurrent) else { throw CleanupError.keeperMissing }
                         guard isCurrent(photo) else { throw CleanupError.stalePhoto }
                         try verifyCompanions(of: photo, cache: &directoryNames)
-                        try move(photo, batchID: batchID, date: date, nasDestination: nasDestination, result: &result)
+                        try move(
+                            photo, batchID: batchID, date: date, nasDestination: nasDestination,
+                            recycleFolder: recycleFolder, result: &result
+                        )
                     } catch {
                         result.record(photo.url, error)
                     }
@@ -95,12 +104,12 @@ public actor CleanupService {
 
     private func move(
         _ photo: PhotoFile, batchID: UUID, date: Date,
-        nasDestination: NASCleanupDestination, result: inout CleanupResult
+        nasDestination: NASCleanupDestination, recycleFolder: URL?, result: inout CleanupResult
     ) throws {
         let volume = try volumeAt(photo.url.deletingLastPathComponent())
         let id = UUID()
         let destination = volume.isLocal ? nil : try networkDestination(
-            photo: photo, volume: volume, mode: nasDestination, id: id
+            photo: photo, volume: volume, mode: nasDestination, recycleFolder: recycleFolder, id: id
         )
         var entry = CleanupEntry(
             id: id, batchID: batchID, date: date, original: photo.url,
@@ -192,19 +201,23 @@ public actor CleanupService {
     }
 
     private func networkDestination(
-        photo: PhotoFile, volume: MountedVolume, mode: NASCleanupDestination, id: UUID
+        photo: PhotoFile, volume: MountedVolume, mode: NASCleanupDestination,
+        recycleFolder: URL?, id: UUID
     ) throws -> URL {
         let manager = FileManager.default
         let base: URL
         switch mode {
-        case .synologyRecycle:
-            let recycle = volume.root.appending(path: CleanupLocations.recycleName, directoryHint: .isDirectory)
+        case .shareRecycle:
+            let recycle = recycleFolder
+                ?? volume.root.appending(path: CleanupLocations.recycleName, directoryHint: .isDirectory)
             do {
                 try CleanupLocations.verifyDirectory(recycle)
             } catch {
                 throw CleanupError.recycleUnavailable
             }
-            base = recycle.appending(path: "VoidSweep", directoryHint: .isDirectory)
+            guard try volumeAt(recycle) == volume else { throw CleanupError.differentRecycleShare }
+            let subdirectory = recycleFolder == nil ? "VoidSweep" : CleanupLocations.customRecycleSubdirectory
+            base = recycle.appending(path: subdirectory, directoryHint: .isDirectory)
         case .holdingFolder:
             let scannedVolume = try volumeAt(photo.scanRoot)
             let root = scannedVolume == volume ? photo.scanRoot : volume.root

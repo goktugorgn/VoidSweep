@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VoidSweepCore
 
-@Test func usesSynologyRecycleAndCanRetryUndoAfterAnOccupiedPath() async throws {
+@Test func usesShareRecycleAndCanRetryUndoAfterAnOccupiedPath() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let photos = try fixture.directory("share/Photos")
@@ -13,7 +13,7 @@ import Testing
     let share = photos.deletingLastPathComponent()
     let service = networkService(fixture, share: share)
 
-    let move = try await service.moveMarked([selected], in: report.groups, nasDestination: .synologyRecycle)
+    let move = try await service.moveMarked([selected], in: report.groups, nasDestination: .shareRecycle)
     #expect(move.completed == [selected])
     #expect(move.issues.isEmpty)
     #expect(try exists(keeper))
@@ -43,7 +43,7 @@ import Testing
     #expect(try await restarted.history().isEmpty)
 }
 
-@Test func missingSynologyRecycleLeavesFilesAndOptionalHoldingFolderRemainsAvailable() async throws {
+@Test func missingShareRecycleLeavesFilesAndOptionalHoldingFolderRemainsAvailable() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let photos = try fixture.directory("share/Photos")
@@ -53,7 +53,7 @@ import Testing
     let report = try ExactDuplicateScanner().scan(roots: [photos])
     let service = networkService(fixture, share: share)
 
-    let blocked = try await service.moveMarked([selected], in: report.groups, nasDestination: .synologyRecycle)
+    let blocked = try await service.moveMarked([selected], in: report.groups, nasDestination: .shareRecycle)
     #expect(blocked.completed.isEmpty)
     #expect(blocked.issues.count == 1)
     #expect(try exists(selected))
@@ -67,6 +67,48 @@ import Testing
     let batch = try #require(try await service.history().first)
     #expect(try await service.undo(batchID: batch.id).completed == [selected])
     #expect(try exists(selected))
+}
+
+@Test func customRecycleFolderWorksOnTheSameShareAndRejectsAnotherShare() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let recycle = try fixture.directory("share/Network Trash")
+    let otherShare = try fixture.directory("other-share")
+    let otherRecycle = try fixture.directory("other-share/Network Trash")
+    let share = photos.deletingLastPathComponent()
+    let keeper = try fixture.write("share/Photos/keeper.png", bytes: Data([2, 3]))
+    let selected = try fixture.write("share/Photos/selected.png", bytes: Data([2, 3]))
+    try fixture.write("share/Network Trash/previously-removed.png", bytes: Data([2, 3]))
+    let report = try ExactDuplicateScanner().scan(roots: [share], excludingRecycleFolder: recycle)
+    let service = CleanupService(
+        journalDirectory: fixture.root.appending(path: "journal", directoryHint: .isDirectory),
+        volumeAt: { url in
+            fixtureVolume(url.pathComponents.starts(with: otherShare.pathComponents) ? otherShare : share)
+        },
+        trash: { _ in nil }
+    )
+    #expect(report.groups.first?.files.count == 2)
+    #expect(report.photoCount == 2)
+
+    let blocked = try await service.moveMarked(
+        [selected], in: report.groups, nasDestination: .shareRecycle, recycleFolder: otherRecycle
+    )
+    #expect(blocked.completed.isEmpty)
+    #expect(blocked.issues.count == 1)
+    #expect(try exists(selected))
+    #expect(try FileManager.default.contentsOfDirectory(atPath: otherRecycle.path).isEmpty)
+
+    let moved = try await service.moveMarked(
+        [selected], in: report.groups, nasDestination: .shareRecycle, recycleFolder: recycle
+    )
+    #expect(moved.completed == [selected])
+    let stored = recycle.appending(path: CleanupLocations.customRecycleSubdirectory)
+    #expect(try storedPhotos(in: stored).count == 1)
+    #expect(try exists(keeper))
+    let batch = try #require(try await service.history().first)
+    #expect(try await service.undo(batchID: batch.id).completed == [selected])
+    #expect(try Data(contentsOf: selected) == Data([2, 3]))
 }
 
 @Test func skipsChangedFilesAndSidecarsWhileMovingTheRestOfTheBatch() async throws {

@@ -10,7 +10,7 @@ struct SweepWindow: View {
     @ViewState private var showsCleanup = false
     @ViewState private var showsHistory = false
     @ViewState private var showsCleanupIssues = false
-    @AppStorage("nasCleanupDestination") private var nasDestination = NASCleanupDestination.synologyRecycle
+    @AppStorage("nasCleanupDestination") private var nasDestination = NASCleanupDestination.shareRecycle
 
     var body: some View {
         HSplitView {
@@ -377,12 +377,28 @@ struct SweepWindow: View {
                     Text(destination.title).tag(destination)
                 }
             }
-            Text(nasDestination == .synologyRecycle
-                 ? "Paylaşımda #recycle açık ve bu bağlantıdan yazılabilir olmalı."
-                 : "Dosyalar seçili NAS klasöründeki .VoidSweep-Quarantine klasörüne taşınır.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if nasDestination == .shareRecycle {
+                HStack {
+                    Text(model.recycleFolder?.path ?? "Paylaşım kökündeki #recycle")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(model.recycleFolder?.path ?? "Varsayılan ağ çöp klasörü")
+                    Spacer()
+                    Button("Klasör Seç…", action: chooseRecycleFolder)
+                    if model.recycleFolder != nil {
+                        Button("Varsayılanı Kullan") { model.setRecycleFolder(nil) }
+                    }
+                }
+                Text("Seçilen çöp klasörü mevcut, yazılabilir ve dosyalarla aynı ağ paylaşımında olmalı.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Dosyalar seçili NAS klasöründeki .VoidSweep-Quarantine klasörüne taşınır.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Spacer()
                 Button("Vazgeç") { showsCleanup = false }
@@ -397,6 +413,19 @@ struct SweepWindow: View {
         }
         .padding(22)
         .frame(width: 450)
+    }
+
+    private func chooseRecycleFolder() {
+        let panel = NSOpenPanel()
+        panel.title = "Paylaşımın mevcut çöp klasörünü seç"
+        panel.prompt = "Klasörü Kullan"
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = false
+        panel.directoryURL = model.recycleFolder ?? model.sources.first
+        if panel.runModal() == .OK, let url = panel.url {
+            model.setRecycleFolder(url)
+        }
     }
 
     private var cleanupHistory: some View {

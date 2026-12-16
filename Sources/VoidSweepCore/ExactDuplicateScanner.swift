@@ -8,6 +8,7 @@ public struct ExactDuplicateScanner: Sendable {
 
     public func scan(
         roots: [URL],
+        excludingRecycleFolder: URL? = nil,
         onProgress: @escaping (ScanProgress) -> Void = { _ in }
     ) throws -> ScanReport {
         var candidatesBySize: [Int64: [Candidate]] = [:]
@@ -37,7 +38,8 @@ public struct ExactDuplicateScanner: Sendable {
                 continue
             }
 
-            guard !CleanupLocations.containsHoldingFolder(root) else { continue }
+            guard !CleanupLocations.containsHoldingFolder(root),
+                  !CleanupLocations.contains(root, in: excludingRecycleFolder) else { continue }
             guard let entries = FileManager.default.enumerator(
                 at: root,
                 includingPropertiesForKeys: keys,
@@ -53,7 +55,8 @@ public struct ExactDuplicateScanner: Sendable {
 
             for case let url as URL in entries {
                 try Task.checkCancellation()
-                if CleanupLocations.isHoldingFolder(url.lastPathComponent) {
+                if CleanupLocations.isHoldingFolder(url.lastPathComponent)
+                    || CleanupLocations.contains(url, in: excludingRecycleFolder) {
                     entries.skipDescendants()
                     continue
                 }

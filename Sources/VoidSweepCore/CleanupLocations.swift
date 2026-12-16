@@ -2,13 +2,14 @@ import Darwin
 import Foundation
 
 public enum NASCleanupDestination: String, CaseIterable, Identifiable, Sendable {
-    case synologyRecycle
+    // Preserve the preference written by VoidSweep 0.2.0.
+    case shareRecycle = "synologyRecycle"
     case holdingFolder
 
     public var id: Self { self }
     public var title: String {
         switch self {
-        case .synologyRecycle: "Synology Çöp Kutusu (#recycle)"
+        case .shareRecycle: "Paylaşımın Çöp Kutusu"
         case .holdingFolder: "VoidSweep ayırma klasörü"
         }
     }
@@ -17,7 +18,10 @@ public enum NASCleanupDestination: String, CaseIterable, Identifiable, Sendable 
 struct CleanupLocations {
     static let recycleName = "#recycle"
     static let holdingName = ".VoidSweep-Quarantine"
-    private static let holdingNames: Set<String> = [recycleName, holdingName.lowercased(), ".trash", ".trashes"]
+    static let customRecycleSubdirectory = ".VoidSweep-Recycle"
+    private static let holdingNames: Set<String> = [
+        recycleName, holdingName.lowercased(), customRecycleSubdirectory.lowercased(), ".trash", ".trashes"
+    ]
 
     static func isHoldingFolder(_ name: String) -> Bool {
         holdingNames.contains(name.lowercased())
@@ -25,6 +29,11 @@ struct CleanupLocations {
 
     static func containsHoldingFolder(_ url: URL) -> Bool {
         url.pathComponents.contains(where: isHoldingFolder)
+    }
+
+    static func contains(_ url: URL, in folder: URL?) -> Bool {
+        guard let folder else { return false }
+        return url.standardizedFileURL.pathComponents.starts(with: folder.standardizedFileURL.pathComponents)
     }
 
     static func verifyDirectory(_ url: URL) throws {
@@ -107,6 +116,8 @@ enum CleanupError: LocalizedError {
     case changedDirectory
     case volumeChanged
     case recycleUnavailable
+    case differentRecycleShare
+    case alreadyInRecycle
     case destinationOccupied
     case trashLocationMissing
     case storedFileMissing
@@ -118,7 +129,9 @@ enum CleanupError: LocalizedError {
         case .companionFile: "Yanında aynı adlı video veya yan dosya var. Bu çift birlikte incelenmeli."
         case .changedDirectory: "Klasör taşınmış veya başka bir konuma yönlendirilmiş."
         case .volumeChanged: "Özgün disk veya ağ paylaşımı erişilebilir değil."
-        case .recycleUnavailable: "Paylaşımın #recycle klasörüne erişilemedi. DSM izinlerini kontrol edin veya ayırma klasörünü seçin."
+        case .recycleUnavailable: "Paylaşımın çöp klasörüne erişilemedi. Mevcut bir çöp klasörü seçin veya ayırma klasörünü kullanın."
+        case .differentRecycleShare: "Seçilen çöp klasörü bu dosyayla aynı ağ paylaşımında değil."
+        case .alreadyInRecycle: "Dosya zaten seçilen çöp klasörünün içinde."
         case .destinationOccupied: "Özgün konumda aynı adlı bir öğe var. Yer açtıktan sonra geri almayı yeniden deneyin."
         case .trashLocationMissing: "macOS Çöp Sepeti konumu kaydedilemedi. Finder’da Çöp Sepeti’ni kontrol edin."
         case .storedFileMissing: "Taşınan dosya kayıtlı hedefte bulunamadı. Çöp kutusunu veya ayırma klasörünü kontrol edin."

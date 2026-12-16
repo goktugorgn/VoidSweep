@@ -16,7 +16,7 @@ Xcode kullanıyorsan paketi `Package.swift` üzerinden açıp `VoidSweep` çalı
 
 VoidSweep’te **Klasör Ekle** ile kaynakları seç ve **Tara** düğmesine bas. `Shift` ile aralık, `⌘` ile ayrı öğeler seçebilirsin. `Space` Quick Look’u açar. **Seçileni İşaretle** eylemi, önizleme seçiminden bağımsız olarak kaldırma adaylarını işaretler.
 
-**İşaretlileri Taşı** yerel dosyaları Mac Çöp Sepeti’ne gönderir. NAS için mevcut Synology `#recycle` klasörünü veya aynı paylaşımda ayrı bir ayırma klasörünü seçebilirsin. **Taşıma Geçmişi** her iki hedef için de özgün konuma geri alma sunar.
+**İşaretlileri Taşı** yerel dosyaları Mac Çöp Sepeti’ne gönderir. NAS için paylaşımın çöp klasörünü veya aynı paylaşımda ayrı bir ayırma klasörünü seçebilirsin. Varsayılan çöp hedefi `#recycle`. Başka bir mevcut çöp klasörü seçmek için **Klasör Seç** düğmesini kullan. **Taşıma Geçmişi** her iki hedef için de özgün konuma geri alma sunar.
 
 ## Proje hafızası
 

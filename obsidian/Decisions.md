@@ -22,6 +22,12 @@ NAS Çöp Kutusu için mevcut ve erişilebilir `#recycle` altına açık dosya t
 
 Geri alma kaydı dosya bazında ve yereldir. Birden çok toplu işlem ayrı ayrı geri alınabilir. Aynı adlı mevcut özgün hedef korunur. Aynı adlı eşlikçi dosyaları olan fotoğraflar, çiftlerin nasıl taşınacağı ayrıca kararlaştırılana kadar işlem sonucunda kullanıcı incelemesine bırakılır.
 
+## 2026-12-16 · Marka bağımsız ağ çöp klasörü
+
+DS223 üzerindeki SMB testinde iki NAS hedefi de çalıştı. Kullanıcı bu özelliğin herhangi bir NAS markasında kullanılabilmesini istedi. Arayüzde hedef **Paylaşımın Çöp Kutusu** olarak adlandırıldı. Var olan `#recycle` varsayılan hedef olarak kullanılır. Farklı bir mevcut klasör dosya seçiciden gösterilebilir. Özel hedef için aynı bağlı paylaşım doğrulanır ve ayırma seçeneği de kullanılabilir. Önceki NAS hedefi tercihi 0.2.1’de korunur.
+
+Özel hedefin yolu yerel tercih olarak saklanır ve sonraki taramalarda o klasör atlanır. Bu hedefin içinde VoidSweep’in kendi gizli alt klasörü bulunur.
+
 ## 2026-12-16 · Swift Package Manager ve Obsidian
 
 Boş projede SwiftPM seçildi. Başlangıç makinesinde Swift 6.4.2 ile macOS 27.2 SDK’sı Command Line Tools üzerinden erişilebilir durumdaydı. Swift kaynakları tek yerde kalır. Paket yapısı Xcode’a açılabilir ve yerel paketleme betiği Finder için ad hoc imzalı bir uygulama oluşturur. Dağıtım kimliği ve noter onayı, dağıtım kararı verildiğinde ele alınır.

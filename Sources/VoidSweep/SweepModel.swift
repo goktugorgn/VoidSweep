@@ -17,6 +17,8 @@ final class SweepModel {
     private(set) var history: [CleanupBatch] = []
     private(set) var historyError: String?
     private(set) var cleanupActivity: CleanupActivity?
+    private(set) var recycleFolder = UserDefaults.standard.string(forKey: "nasRecycleFolder")
+        .map { URL(filePath: $0, directoryHint: .isDirectory) }
     var selection: Set<URL> = []
 
     @ObservationIgnored private var worker: Task<ScanReport, Error>?
@@ -72,6 +74,7 @@ final class SweepModel {
         let scanID = UUID()
         activeScan = scanID
         let roots = sources
+        let recycleFolder = recycleFolder
         let publish: @Sendable (ScanProgress) -> Void = { [weak self] update in
             Task { @MainActor in
                 guard let self, self.activeScan == scanID else { return }
@@ -79,7 +82,9 @@ final class SweepModel {
             }
         }
         let task = Task.detached(priority: .userInitiated) {
-            try ExactDuplicateScanner().scan(roots: roots, onProgress: publish)
+            try ExactDuplicateScanner().scan(
+                roots: roots, excludingRecycleFolder: recycleFolder, onProgress: publish
+            )
         }
         worker = task
         Task { @MainActor in
@@ -130,9 +135,17 @@ final class SweepModel {
     func moveMarked(to destination: NASCleanupDestination) {
         guard canMove, let report else { return }
         let marked = review.marked
+        let recycleFolder = recycleFolder
         runCleanup(.moving) { cleanup in
-            try await cleanup.moveMarked(marked, in: report.groups, nasDestination: destination)
+            try await cleanup.moveMarked(
+                marked, in: report.groups, nasDestination: destination, recycleFolder: recycleFolder
+            )
         }
+    }
+
+    func setRecycleFolder(_ url: URL?) {
+        recycleFolder = url?.standardizedFileURL
+        UserDefaults.standard.set(recycleFolder?.path, forKey: "nasRecycleFolder")
     }
 
     func undo(_ batch: CleanupBatch) {

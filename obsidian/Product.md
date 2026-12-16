@@ -11,12 +11,14 @@ VoidSweep, Mac’te veya bir NAS paylaşımında seçilen klasörlerdeki fotoğr
 3. Sonuç listesindeki grupları incele. Tek satır seçimi sağ panelde fotoğrafı, dosya yolunu, boyutu ve değiştirme tarihini gösterir. `Space` ya da çift tıklama Quick Look’u açar.
 4. `Shift` ile aralık, `⌘` ile ayrı satırlar seç. **Seçileni İşaretle** ile birden çok adayı işaretle. Her grupta en az bir işaretsiz dosya kalır.
 5. Gerekirse **İşareti Kaldır** ile inceleme kararını değiştir. **Finder’da Göster** seçili dosyayı Finder’da bulur.
-6. **İşaretlileri Taşı** ile onay ekranını aç. Yerel dosyalar Mac Çöp Sepeti’ne gider. NAS hedefi olarak **Synology Çöp Kutusu** veya **VoidSweep ayırma klasörü** seçilebilir.
+6. **İşaretlileri Taşı** ile onay ekranını aç. Yerel dosyalar Mac Çöp Sepeti’ne gider. NAS hedefi olarak **Paylaşımın Çöp Kutusu** veya **VoidSweep ayırma klasörü** seçilebilir.
 7. **Taşıma Geçmişi → Geri Al** ile bir işlemin dosyalarını özgün konumlarına döndür. Özgün konum doluysa mevcut dosya korunur ve ilgili geri alma kaydı tekrar denemek için geçmişte kalır.
 
 Önizleme seçimi ile işaretler ayrı durumlardır. Kaynak değişikliği ve yeni tarama önceki inceleme oturumunu sıfırlar. Taşıma Geçmişi, uygulama yeniden açıldığında da korunur.
 
-Synology seçeneği, bağlı paylaşımın kökündeki yazılabilir `#recycle` klasörünü kullanır. VoidSweep dosyayı doğrudan `#recycle/VoidSweep/` altına taşır ve özgün yolu kendi geri alma kaydında tutar. DSM’de paylaşımın Çöp Kutusu kapalıysa veya bağlanan hesabın izni yoksa dosyanın özgün konumu korunur. Kurulum, paylaşım ayarına bağlı olarak yönetici izni gerektirebilir. [Synology DSM geri alma belgeleri](https://kb.synology.com/en-af/DSM/tutorial/How_do_I_restore_files_deleted_from_Synology_NAS)
+**Paylaşımın Çöp Kutusu** varsayılan olarak bağlı paylaşımın kökündeki mevcut ve yazılabilir `#recycle` klasörünü kullanır. **Klasör Seç** ile farklı ad veya konumdaki mevcut çöp klasörünü gösterebilirsin. Özel hedefin dosyayla aynı bağlı paylaşımda bulunması gerekir. **Varsayılanı Kullan** ile `#recycle` davranışına dönülür.
+
+VoidSweep dosyayı seçilen hedefin içindeki kendi alt klasörüne taşır ve özgün yolu geri alma kaydında tutar. Hedef bulunamaz veya izin verilmezse kaynak dosya yerinde kalır ve uygulama sorunu gösterir. NAS, çöp klasörünün izinlerini ve saklama süresini yönetir.
 
 İsteğe bağlı ayırma klasörü, seçilen ağ kökünde `.VoidSweep-Quarantine` adıyla oluşturulur. Seçilen kökün altında ayrı bir ağ paylaşımı bağlandıysa o paylaşımın kökü kullanılır. İki hedef de aynı ağ paylaşımında saklama alanı kullanır. Geri alma, dosya kayıtlı hedefte erişilebilir olduğu sürece mümkündür.
 
