@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="102" height="24" viewBox="0 0 102 24" role="img" aria-label="macOS 27 ve üzeri">
+  <title>macOS 27 ve üzeri</title>
+  <rect width="102" height="24" rx="4" fill="#315575"/>
+  <path d="M4 0h56v24H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4Z" fill="#222B3A"/>
+  <g fill="#fff" font-family="Verdana, Arial, sans-serif" font-size="11" text-anchor="middle">
+    <text x="30" y="16">macOS</text>
+    <text x="81" y="16" font-weight="bold">27+</text>
+  </g>
+</svg>

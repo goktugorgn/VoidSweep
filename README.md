@@ -1,28 +1,73 @@
-# VoidSweep
+<p align="center">
+  <img src="VoidSweep.png" alt="VoidSweep uygulama simgesi" width="124" height="124">
+</p>
 
-VoidSweep, Mac’te veya macOS’a bağlı SMB/NFS paylaşımlarında seçtiğin klasörlerdeki fotoğraf ve video kopyalarını incelemek için yerel bir macOS uygulaması. Sonuçları önizleyebilir, korunacak kopyaları seçebilir ve işaretlenen dosyaları geri alınabilir şekilde taşıyabilirsin.
+<h1 align="center">VoidSweep</h1>
 
-## Derle ve aç
+<p align="center">Mac ve NAS arşivleri için fotoğraf ve video kopyası bulucu.</p>
 
-Swift 6.4 ve macOS 27 SDK’sı gerekir. Yerel uygulamanın minimum hedefi macOS 27.0’dır. [Geliştirme komutları](obsidian/Development.md)
+<p align="center">
+  <a href="#derle-ve-çalıştır"><img src=".github/badges/macos.svg" alt="macOS 27 ve üzeri"></a>
+  <a href="Package.swift"><img src=".github/badges/swift.svg" alt="Swift 6.4"></a>
+  <a href="obsidian/Status.md"><img src=".github/badges/release.svg" alt="Sürüm 0.4.0"></a>
+</p>
+
+<p align="center">
+  <a href="#nas-ve-geri-alma">NAS ve geri alma</a> ·
+  <a href="#derle-ve-çalıştır">Derle ve çalıştır</a> ·
+  <a href="obsidian/Dashboard.md">Proje notları</a>
+</p>
+
+---
+
+Bir fotoğrafın orijinali Mac’te, mesajlaşma için küçültülmüş sürümü ve birkaç birebir kopyası NAS’ta kalmış olabilir. VoidSweep, seçtiğin klasörleri alt klasörleriyle birlikte tarar ve bu dosyaları aynı incelemede önüne getirir. Önizlemede çözünürlük, biçim ve çekim bilgilerine bakabilir, hangi kopyanın kalacağını seçebilir, kalanları tek işlemde taşıyabilirsin. Tarama ve karşılaştırma Mac üzerinde çalışır.
+
+## Eşleşmeler nasıl bulunuyor?
+
+| Sonuç | Ne karşılaştırılır? | Otomatik işaretleme neyi korur? |
+| --- | --- | --- |
+| **Birebir kopya** | Fotoğraf ve videoda dosya boyutu ve SHA-256 özeti. Dosyaların adları farklı olabilir. | Değiştirilme tarihi en yeni olan kopyayı. |
+| **Benzer fotoğraf** | Görüntünün yapısı ve renkleri. Aynı karenin farklı çözünürlük ve biçimdeki sürümleri de eşleşebilir. | Önce piksel sayısı en yüksek kopyayı. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme tarihi değerlendirilir. |
+
+**Fotoğraf Benzerliği** kaydırıcısı `%10–%100` aralığında çalışır ve `%90` ile açılır. `%100` yalnızca birebir grupları gösterir. Eşiği düşürdükçe birbirine daha az benzeyen fotoğraflar da sonuçlara girebilir. İlk görsel karşılaştırmadan sonra eşik değişince gruplar bellekteki izlerden yeniden kurulur ve önceki işaretler temizlenir. Videolar için birebir eşleşme kullanılır.
+
+## İnceleme ve toplu seçim
+
+1. **Klasör Ekle** ile bir veya birden çok kaynak seç, ardından **Tara**. Ayrı klasörlerdeki kopyalar aynı grupta buluşabilir.
+2. Bir satırı seçerek teknik bilgileri aç. Gömülü veriler varsa fotoğrafta çekim tarihi ve kamera, videoda süre, kare hızı ve kodek de görünür. <kbd>Space</kbd> Quick Look’u açar. <kbd>Shift</kbd> aralık seçer, <kbd>⌘</kbd> tek tek satır ekler.
+3. **Otomatik İşaretle** tek tıklamayla bütün gruplarda birer kopya bırakır. Bir grubun kararını **Bu Kopyayı Koru** ile değiştirebilirsin. Dosya taşıma ancak **İşaretlileri Taşı** penceresinde **Taşı** dediğinde başlar.
+
+## NAS ve geri alma
+
+SMB veya NFS paylaşımını önce macOS’a bağla. Ardından Finder’da gördüğün klasörü VoidSweep’te kaynak olarak seç. Mac ve ağ klasörlerini aynı taramaya ekleyebilirsin.
+
+| Dosyanın konumu | İşaretlenen kopyalar nereye gider? |
+| --- | --- |
+| **Mac** | macOS Çöp Sepeti’ne. |
+| **NAS · Paylaşımın Çöp Kutusu** | Aynı paylaşımdaki mevcut, yazılabilir `#recycle` klasörüne veya **Klasör Seç** ile gösterdiğin mevcut çöp dizinine. |
+| **NAS · Ayırma klasörü** | Aynı paylaşımda VoidSweep’in oluşturduğu `.VoidSweep-Quarantine` klasörüne. |
+
+**Taşıma Geçmişi → Geri Al**, uygulamayı kapatıp açtıktan sonra da dosyayı özgün yoluna döndürebilir. O yolda başka bir dosya varsa mevcut dosya korunur ve işlem kaydı yeniden denemek için kalır. Ağda geri alma için paylaşımın aynı yola bağlı olması ve taşınan dosyanın hâlâ hedefte bulunması gerekir.
+
+Taşıma ve geri alma gerçek bir SMB paylaşımında denendi. NFS, bağlantı kesintisi ve yaklaşık 150 GB arşiv ölçümü için güncel durum [doğrulama kaydında](obsidian/Validation.md).
+
+## Derle ve çalıştır
+
+Swift 6.4 ve macOS 27 SDK’sı gerekir. SwiftPM paketi Command Line Tools ile derlenebilir. Xcode kullanıyorsan `Package.swift` dosyasını açabilirsin.
+
+Uygulamayı depo kökünden derleyip açabilirsin.
 
 ```sh
-swift test --disable-xctest --no-parallel
 ./scripts/build-app.sh -c release
 open dist/VoidSweep.app
 ```
 
-Paketleme betiği Finder’dan açılabilen, ad hoc imzalı `dist/VoidSweep.app` dosyasını üretir. Xcode’da geliştirmek için `Package.swift` üzerinden paketi aç. Yönetilen çalışma alanı için önbellek ve Command Line Tools komutları [geliştirme notlarında](obsidian/Development.md#yönetilen-çalışma-alanı).
+Betik, yerelde çalıştırmak için ad hoc imzalı `dist/VoidSweep.app` paketi üretir. Çekirdek testleri SwiftPM üzerinden çalışır.
 
-## Kullanım
+```sh
+swift test --disable-xctest --no-parallel
+```
 
-1. **Klasör Ekle** ile kaynakları seç ve **Tara**. Birden çok kaynak aynı taramada karşılaştırılır.
-2. **Fotoğraf Benzerliği** için varsayılan %90’dır. %100 yalnızca birebir fotoğraf ve video kopyalarını gösterir. Daha düşük eşikler, farklı çözünürlük veya biçimdeki benzer fotoğrafları da gruplar.
-3. Önizlemede teknik bilgileri incele. `Space` ile Quick Look’u aç. **Otomatik İşaretle** her grupta bir kopyayı korur. **Bu Kopyayı Koru** ile grup kararını değiştirebilirsin.
-4. **İşaretlileri Taşı** ile Mac Çöp Sepeti’ni veya uygun NAS hedefini kullan. **Taşıma Geçmişi → Geri Al** dosyaları özgün konumlarına döndürür.
+## Proje notları
 
-[Ürün kapsamı, işaretleme kuralları ve ağ hedefleri](obsidian/Product.md)
-
-## Proje hafızası
-
-Obsidian’da `obsidian/` klasörünü kasa olarak aç ve [Dashboard](obsidian/Dashboard.md) sayfasıyla başla. Ajanlar için giriş noktası [AGENTS.md](AGENTS.md). Güncel sürüm ve sıradaki işler [Durum](obsidian/Status.md), geçmiş test kanıtları [Doğrulama](obsidian/Validation.md) sayfasında.
+`obsidian/` klasörünü Obsidian kasası olarak açabilir veya notları GitHub’dan okuyabilirsin. [Dashboard](obsidian/Dashboard.md) güncel duruma, [mimari](obsidian/Architecture.md) tarama ve geri alma akışına, [geliştirme notları](obsidian/Development.md) test ve paketleme ayrıntılarına götürür. [AGENTS.md](AGENTS.md) proje devri için başlangıç noktasıdır.
