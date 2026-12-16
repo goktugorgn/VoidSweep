@@ -8,9 +8,9 @@ VoidSweep, Mac’te veya bir NAS paylaşımında seçilen klasörlerdeki fotoğr
 
 1. SMB/NFS paylaşımı gerekiyorsa macOS ile bağla. VoidSweep’te standart klasör seçicisinden yerel veya bağlı klasörleri ekle.
 2. **Tara** ile alt klasörleri de içeren bir oturum başlat. Arayüz, keşif ve karşılaştırma aşamalarını gösterir. Okuma sorunları sonuçlardan incelenebilir.
-3. Sonuç listesindeki grupları incele. Tek satır seçimi sağ panelde fotoğrafı, dosya yolunu, boyutu ve değiştirme tarihini gösterir. `Space` ya da çift tıklama Quick Look’u açar.
-4. `Shift` ile aralık, `⌘` ile ayrı satırlar seç. **Seçileni İşaretle** ile birden çok adayı işaretle. Her grupta en az bir işaretsiz dosya kalır.
-5. Gerekirse **İşareti Kaldır** ile inceleme kararını değiştir. **Finder’da Göster** seçili dosyayı Finder’da bulur.
+3. Sonuç listesindeki fotoğraf ve video gruplarını incele. Sağ panel çözünürlük, biçim, dosya boyutu, değiştirilme tarihi ve gömülü çekim bilgilerini gösterir. Videoda okunabiliyorsa süre, kare hızı ve kodek de gösterilir. Değiştirilme tarihleri listede dosyalar arasında kıyaslanır. `Space` ya da çift tıklama Quick Look’u açar.
+4. **Otomatik İşaretle** ile tüm gruplarda en son değiştirilen dosyayı koru ve diğerlerini işaretle. Birebir kopyaların çözünürlükleri ve gömülü çekim bilgileri eşittir. Değiştirilme tarihi de eşitse listedeki ilk dosya korunur. **İşaretlemeyi Geri Al** önceki işaretlere dönmeyi sağlar. `Shift`, `⌘` ve **Seçileni İşaretle** ile elle toplu seçim de yapılabilir.
+5. **Bu Kopyayı Koru** ile bir grupta korunacak dosyayı değiştir ya da **İşareti Kaldır** ile seçili işaretleri temizle. **Finder’da Göster** seçili dosyayı Finder’da bulur.
 6. **İşaretlileri Taşı** ile onay ekranını aç. Yerel dosyalar Mac Çöp Sepeti’ne gider. NAS hedefi olarak **Paylaşımın Çöp Kutusu** veya **VoidSweep ayırma klasörü** seçilebilir.
 7. **Taşıma Geçmişi → Geri Al** ile bir işlemin dosyalarını özgün konumlarına döndür. Özgün konum doluysa mevcut dosya korunur ve ilgili geri alma kaydı tekrar denemek için geçmişte kalır.
 

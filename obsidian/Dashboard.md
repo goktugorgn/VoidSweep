@@ -1,11 +1,11 @@
 # VoidSweep Dashboard
 
-> **Amaç** · Mac ve SMB/NFS paylaşımlarındaki fotoğraf arşivlerinde birebir kopyaları bulmak, karşılaştırmak ve Finder alışkanlıklarıyla topluca incelemek.
+> **Amaç** · Mac ve SMB/NFS paylaşımlarındaki fotoğraf ve video arşivlerinde birebir kopyaları bulmak, karşılaştırmak ve Finder alışkanlıklarıyla topluca incelemek.
 
 | Başlık | Durum |
 | --- | --- |
 | Hedef arşiv | Yaklaşık 150 GB. Birden çok klasör, JPEG/HEIC ve çeşitli RAW dosyaları. |
-| İlk dönüm noktası | Seçilen klasörleri ve alt klasörleri tara, birebir grupları göster, önizle ve işaretle. |
+| İnceleme | 0.3.0 · Fotoğraf ve video öznitelikleri, tek tıkla otomatik işaretleme, grupta korunacak dosyayı değiştirme. |
 | Temizlik | 0.2.1 · Mac Çöp Sepeti, paylaşımın mevcut çöp klasörü veya isteğe bağlı ayırma klasörü. DS223 üzerindeki SMB taşıma ve geri alma doğrulandı. |
 | Teknoloji | Swift 6.4, SwiftUI, AppKit, Quick Look, CryptoKit ve Swift Package Manager. |
 

@@ -22,7 +22,7 @@ import Testing
         roots: [nested.deletingLastPathComponent(), nested, network]
     )
 
-    #expect(report.photoCount == 4)
+    #expect(report.mediaCount == 4)
     #expect(report.issueCount == 0)
     let group = try #require(report.groups.first)
     #expect(report.groups.count == 1)

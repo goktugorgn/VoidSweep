@@ -28,6 +28,12 @@ DS223 üzerindeki SMB testinde iki NAS hedefi de çalıştı. Kullanıcı bu öz
 
 Özel hedefin yolu yerel tercih olarak saklanır ve sonraki taramalarda o klasör atlanır. Bu hedefin içinde VoidSweep’in kendi gizli alt klasörü bulunur.
 
+## 2026-12-16 · Medya bilgileri ve otomatik işaretleme
+
+Kullanıcı binlerce sonucu tek tek işaretlemek yerine her grupta en iyi ve en yeni dosyayı korumak istedi. Tarama birebir fotoğraf ve video kopyalarını içerir. Bir birebir grupta çözünürlük ve gömülü çekim zamanı eşit olduğundan otomatik seçim en yeni dosya değiştirilme zamanına dayanır. Eşitlikte mevcut sonuç sırasındaki ilk dosya korunur. Tek adım tüm grupların işaretlerini günceller. Önceki işaretler, yeni bir elle düzenleme veya dosya işlemi yapılana kadar geri alınabilir.
+
+Video ve fotoğraf öznitelikleri, seçilen sonuç için arka planda okunur. Aynı medya türündeki birebir kopyalar başarılı okumanın sonucunu paylaşır. Videolarda yön dönüşümü çözünürlüğe uygulanır. Fotoğrafa eşlik eden video ve videoya eşlik eden fotoğraf taşıma sırasında korunur.
+
 ## 2026-12-16 · Swift Package Manager ve Obsidian
 
 Boş projede SwiftPM seçildi. Başlangıç makinesinde Swift 6.4.2 ile macOS 27.2 SDK’sı Command Line Tools üzerinden erişilebilir durumdaydı. Swift kaynakları tek yerde kalır. Paket yapısı Xcode’a açılabilir ve yerel paketleme betiği Finder için ad hoc imzalı bir uygulama oluşturur. Dağıtım kimliği ve noter onayı, dağıtım kararı verildiğinde ele alınır.

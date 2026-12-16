@@ -103,7 +103,7 @@ public actor CleanupService {
     }
 
     private func move(
-        _ photo: PhotoFile, batchID: UUID, date: Date,
+        _ photo: MediaFile, batchID: UUID, date: Date,
         nasDestination: NASCleanupDestination, recycleFolder: URL?, result: inout CleanupResult
     ) throws {
         let volume = try volumeAt(photo.url.deletingLastPathComponent())
@@ -201,7 +201,7 @@ public actor CleanupService {
     }
 
     private func networkDestination(
-        photo: PhotoFile, volume: MountedVolume, mode: NASCleanupDestination,
+        photo: MediaFile, volume: MountedVolume, mode: NASCleanupDestination,
         recycleFolder: URL?, id: UUID
     ) throws -> URL {
         let manager = FileManager.default
@@ -238,7 +238,7 @@ public actor CleanupService {
         _ = url.withUnsafeFileSystemRepresentation { path in path.map { rmdir($0) } }
     }
 
-    private func isCurrent(_ photo: PhotoFile) -> Bool {
+    private func isCurrent(_ photo: MediaFile) -> Bool {
         // The scan stores a canonical path and the identity it actually read.
         let parent = photo.url.deletingLastPathComponent()
         return (try? CleanupLocations.verifyDirectory(parent)) != nil
@@ -251,17 +251,19 @@ public actor CleanupService {
         return entry.snapshot.matchesAfterMove(snapshot)
     }
 
-    private func verifyCompanions(of photo: PhotoFile, cache: inout [URL: Set<String>]) throws {
-        let folder = photo.url.deletingLastPathComponent()
+    private func verifyCompanions(of file: MediaFile, cache: inout [URL: Set<String>]) throws {
+        let folder = file.url.deletingLastPathComponent()
         if cache[folder] == nil {
             let names = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
             cache[folder] = Set(names.map { $0.precomposedStringWithCanonicalMapping.lowercased() })
         }
         guard let names = cache[folder] else { return }
-        let stem = photo.url.deletingPathExtension().lastPathComponent.precomposedStringWithCanonicalMapping.lowercased()
-        let fullName = photo.name.precomposedStringWithCanonicalMapping.lowercased()
-        let extensions = ["xmp", "aae", "mov", "mp4"]
-        guard !extensions.contains(where: { names.contains("\(stem).\($0)") || names.contains("\(fullName).\($0)") }) else {
+        let stem = file.url.deletingPathExtension().lastPathComponent.precomposedStringWithCanonicalMapping.lowercased()
+        let fullName = file.name.precomposedStringWithCanonicalMapping.lowercased()
+        let companionExtensions = file.kind == .photo
+            ? ["xmp", "aae", "mov", "mp4", "m4v"]
+            : ["xmp", "aae", "heic", "heif", "hif", "jpeg", "jpg", "png"]
+        if companionExtensions.contains(where: { names.contains("\(stem).\($0)") || names.contains("\(fullName).\($0)") }) {
             throw CleanupError.companionFile
         }
     }

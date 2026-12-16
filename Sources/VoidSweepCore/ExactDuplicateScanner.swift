@@ -1,7 +1,6 @@
 import CryptoKit
 import Darwin
 import Foundation
-import UniformTypeIdentifiers
 
 public struct ExactDuplicateScanner: Sendable {
     public init() {}
@@ -18,7 +17,7 @@ public struct ExactDuplicateScanner: Sendable {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
         let keySet = Set(keys)
 
-        progress.send(phase: .discovering, photoCount: 0, force: true)
+        progress.send(phase: .discovering, mediaCount: 0, force: true)
 
         let fileRoots = roots.filter(\.isFileURL)
         let uniqueRoots = Set(fileRoots.map { $0.standardizedFileURL.resolvingSymlinksInPath() })
@@ -60,7 +59,7 @@ public struct ExactDuplicateScanner: Sendable {
                     entries.skipDescendants()
                     continue
                 }
-                guard ImageTypes.accepts(url) else { continue }
+                guard let kind = MediaKind.detect(fileExtension: url.pathExtension) else { continue }
 
                 do {
                     let values = try url.resourceValues(forKeys: keySet)
@@ -70,9 +69,9 @@ public struct ExactDuplicateScanner: Sendable {
                         continue
                     }
 
-                    let file = Candidate(url: url.standardizedFileURL, root: root, byteCount: Int64(size))
+                    let file = Candidate(url: url.standardizedFileURL, root: root, kind: kind, byteCount: Int64(size))
                     candidatesBySize[file.byteCount, default: []].append(file)
-                    progress.send(phase: .discovering, photoCount: visitedFiles.count)
+                    progress.send(phase: .discovering, mediaCount: visitedFiles.count)
                 } catch {
                     issues.record(url, error.localizedDescription)
                 }
@@ -85,13 +84,13 @@ public struct ExactDuplicateScanner: Sendable {
         var comparedCount = 0
 
         progress.send(
-            phase: .comparing, photoCount: visitedFiles.count,
+            phase: .comparing, mediaCount: visitedFiles.count,
             candidateCount: candidateCount, force: true
         )
 
         for bucket in buckets {
             try Task.checkCancellation()
-            var matches: [String: [PhotoFile]] = [:]
+            var matches: [String: [MediaFile]] = [:]
             for candidate in bucket {
                 try Task.checkCancellation()
                 do {
@@ -105,7 +104,7 @@ public struct ExactDuplicateScanner: Sendable {
 
                 comparedCount += 1
                 progress.send(
-                    phase: .comparing, photoCount: visitedFiles.count,
+                    phase: .comparing, mediaCount: visitedFiles.count,
                     comparedCount: comparedCount, candidateCount: candidateCount
                 )
             }
@@ -121,16 +120,16 @@ public struct ExactDuplicateScanner: Sendable {
             return pathOrder($0.files[0].url, $1.files[0].url)
         }
         progress.send(
-            phase: .comparing, photoCount: visitedFiles.count,
+            phase: .comparing, mediaCount: visitedFiles.count,
             comparedCount: comparedCount, candidateCount: candidateCount, force: true
         )
         return ScanReport(
-            groups: groups, photoCount: visitedFiles.count,
+            groups: groups, mediaCount: visitedFiles.count,
             issues: issues.entries, issueCount: issues.count
         )
     }
 
-    private func hash(_ candidate: Candidate) throws -> (String, PhotoFile) {
+    private func hash(_ candidate: Candidate) throws -> (String, MediaFile) {
         // O_NOFOLLOW also rejects a symbolic link substituted after enumeration.
         let descriptor = candidate.url.withUnsafeFileSystemRepresentation { path in
             path.map { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) } ?? -1
@@ -160,13 +159,14 @@ public struct ExactDuplicateScanner: Sendable {
         }
 
         let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-        return (digest, PhotoFile(url: candidate.url, scanRoot: candidate.root, snapshot: after))
+        return (digest, MediaFile(url: candidate.url, scanRoot: candidate.root, kind: candidate.kind, snapshot: after))
     }
 }
 
 private struct Candidate {
     let url: URL
     let root: URL
+    let kind: MediaKind
     let byteCount: Int64
 }
 
@@ -192,14 +192,14 @@ private struct ProgressReporter {
     }
 
     mutating func send(
-        phase: ScanProgress.Phase, photoCount: Int,
+        phase: ScanProgress.Phase, mediaCount: Int,
         comparedCount: Int = 0, candidateCount: Int = 0, force: Bool = false
     ) {
         let now = clock.now
         if !force, let lastUpdate, lastUpdate.duration(to: now) < .milliseconds(150) { return }
         lastUpdate = now
         publish(ScanProgress(
-            phase: phase, photoCount: photoCount,
+            phase: phase, mediaCount: mediaCount,
             comparedCount: comparedCount, candidateCount: candidateCount
         ))
     }
@@ -219,22 +219,4 @@ private func pathOrder(_ lhs: URL, _ rhs: URL) -> Bool {
     let order = left.localizedStandardCompare(right)
     if order == .orderedSame { return left < right }
     return order == .orderedAscending
-}
-
-private enum ImageTypes {
-    // Core photo formats should work even when Launch Services is unavailable.
-    static let photoExtensions: Set<String> = [
-        "avif", "bmp", "gif", "heic", "heics", "heif", "hif", "ico", "j2c", "j2k",
-        "jp2", "jpe", "jpeg", "jpg", "jxl", "png", "psd", "tif", "tiff", "webp",
-        "3fr", "arw", "cr2", "cr3", "dcr", "dng", "erf", "fff", "iiq", "kdc",
-        "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "raw", "rw2", "rwl",
-        "sr2", "srf", "srw", "x3f"
-    ]
-
-    static func accepts(_ url: URL) -> Bool {
-        let fileExtension = url.pathExtension.lowercased()
-        guard !fileExtension.isEmpty else { return false }
-        return photoExtensions.contains(fileExtension)
-            || UTType(filenameExtension: fileExtension)?.conforms(to: .image) == true
-    }
 }

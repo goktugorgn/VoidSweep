@@ -126,7 +126,7 @@ enum CleanupError: LocalizedError {
         switch self {
         case .stalePhoto: "Dosya değişmiş veya başka bir dosyayla değiştirilmiş. Yeniden tarayın."
         case .keeperMissing: "Grupta korunacak doğrulanmış bir kopya kalmadı. Yeniden tarayın."
-        case .companionFile: "Yanında aynı adlı video veya yan dosya var. Bu çift birlikte incelenmeli."
+        case .companionFile: "Yanında aynı adlı fotoğraf, video veya yan dosya var. Bu dosyalar birlikte incelenmeli."
         case .changedDirectory: "Klasör taşınmış veya başka bir konuma yönlendirilmiş."
         case .volumeChanged: "Özgün disk veya ağ paylaşımı erişilebilir değil."
         case .recycleUnavailable: "Paylaşımın çöp klasörüne erişilemedi. Mevcut bir çöp klasörü seçin veya ayırma klasörünü kullanın."

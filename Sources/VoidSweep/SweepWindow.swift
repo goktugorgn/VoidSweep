@@ -130,7 +130,7 @@ struct SweepWindow: View {
                     ContentUnavailableView(
                         report.issueCount == 0 ? "Birebir kopya bulunamadı" : "Okunabilen dosyalarda kopya bulunamadı",
                         systemImage: "checkmark.circle",
-                        description: Text("\(report.photoCount.formatted()) fotoğraf tarandı.")
+                        description: Text("\(report.mediaCount.formatted()) fotoğraf ve video dosyası tarandı.")
                     )
                     .frame(maxHeight: .infinity)
                 } else {
@@ -142,7 +142,7 @@ struct SweepWindow: View {
         } else {
             ContentUnavailableView {
                 Label(
-                    model.sources.isEmpty ? "Bir fotoğraf klasörü ekle" : "Klasörler taramaya hazır",
+                    model.sources.isEmpty ? "Bir medya klasörü ekle" : "Klasörler taramaya hazır",
                     systemImage: model.sources.isEmpty ? "photo.on.rectangle.angled" : "magnifyingglass"
                 )
             } description: {
@@ -181,9 +181,9 @@ struct SweepWindow: View {
                 }
             } else {
                 ProgressView {
-                    Text("Fotoğraflar aranıyor")
+                    Text("Fotoğraf ve videolar aranıyor")
                 }
-                Text("\((model.progress?.photoCount ?? 0).formatted()) fotoğraf bulundu")
+                Text("\((model.progress?.mediaCount ?? 0).formatted()) medya dosyası bulundu")
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
@@ -222,6 +222,9 @@ struct SweepWindow: View {
                     model.unmarkSelection()
                 }
                 if selection.count == 1, let url = selection.first {
+                    Button("Bu Kopyayı Koru", systemImage: "checkmark.shield") {
+                        model.preserve(url)
+                    }
                     Button("Finder’da Göster", systemImage: "arrow.up.forward.app") {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     }
@@ -232,7 +235,7 @@ struct SweepWindow: View {
         }
     }
 
-    private func resultRow(_ file: PhotoFile) -> some View {
+    private func resultRow(_ file: MediaFile) -> some View {
         let marked = model.review.marked.contains(file.id)
         return HStack(spacing: 10) {
             ThumbnailView(file: file, pixelSize: 40)
@@ -252,11 +255,23 @@ struct SweepWindow: View {
             }
 
             Spacer(minLength: 8)
+            let date = file.modificationDate.formatted(date: .abbreviated, time: .shortened)
+            Text(date)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .help("Değiştirilme: \(date)")
+                .accessibilityLabel("Değiştirilme \(date)")
             if marked {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.tint)
                     .help("Kaldırmak üzere işaretli")
                     .accessibilityLabel("Kaldırmak üzere işaretli")
+            } else if model.review.isKeeper(file.id) {
+                Image(systemName: "checkmark.shield.fill")
+                    .foregroundStyle(.green)
+                    .help("Korunacak kopya")
+                    .accessibilityLabel("Korunacak kopya")
             }
         }
         .padding(.vertical, 3)
@@ -285,6 +300,15 @@ struct SweepWindow: View {
                 }
             }
             if !report.groups.isEmpty {
+                HStack(spacing: 10) {
+                    Button("Otomatik İşaretle", systemImage: "wand.and.stars", action: model.markAutomatically)
+                        .help("Her birebir grupta en son değiştirilen kopyayı korur")
+                        .disabled(model.isBusy)
+                    if model.canUndoAutomaticMarks {
+                        Button("İşaretlemeyi Geri Al", action: model.undoAutomaticMarks)
+                            .buttonStyle(.borderless)
+                    }
+                }
                 HStack {
                     Group {
                         Button("Seçileni İşaretle", systemImage: "checkmark.circle", action: model.markSelection)
@@ -312,29 +336,13 @@ struct SweepWindow: View {
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
             if let file = model.focusedFile {
-                ThumbnailView(file: file, pixelSize: 600, cornerRadius: 9, placeholderSize: 30)
-                    .frame(minHeight: 110, idealHeight: 235, maxHeight: 315)
-                    .help("Büyük önizleme için boşluk tuşuna bas")
-                Text(file.name)
-                    .font(.title3.weight(.semibold))
-                    .lineLimit(2)
-                    .textSelection(.enabled)
-                LabeledContent("Boyut", value: formattedBytes(file.byteCount))
-                LabeledContent("Değiştirilme", value: file.modificationDate.formatted(date: .abbreviated, time: .shortened))
-                Text(file.url.deletingLastPathComponent().path(percentEncoded: false))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .lineLimit(4)
-                    .truncationMode(.middle)
-                Button("Finder’da Göster", systemImage: "arrow.up.forward.app") {
-                    NSWorkspace.shared.activateFileViewerSelecting([file.url])
-                }
+                MediaInspector(file: file, model: model)
+                    .id(file.id)
             } else {
                 Text("Önizlemek için bir sonuç seç.")
                     .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

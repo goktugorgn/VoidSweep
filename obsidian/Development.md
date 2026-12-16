@@ -37,6 +37,7 @@ swift test --disable-xctest --disable-sandbox --cache-path .build/swiftpm-cache 
 
 - Geçici bir kökte gerçek bir PNG/JPEG, onun yeniden adlandırılmış kopyaları ve farklı boyutta bir fotoğraf kullan. Kopyalardan birini alt klasöre koy.
 - Seçiciden kökü ekle. Tara ve yalnızca beklenen dosyaların tek grupta belirdiğini gör. Sağ paneli ve `Space` ile Quick Look’u dene.
+- Aynı içerikli iki fotoğraf ve iki video oluştur. Her çiftte bir dosyanın değiştirilme zamanını ileri al. Öznitelikleri ve **Otomatik İşaretle** ile eski kopyaların işaretlendiğini kontrol et. Otomatik işaretlemeyi geri al ve **Bu Kopyayı Koru** ile bir grubun seçimini değiştir.
 - En az üç kopyalı bir grupta tek tıklama, `Shift` ile aralık, `⌘` ile ayrı seçim ve işaretlemeyi dene. Tam grubu seçip işaretlediğinde bir dosyanın işaretsiz kalmasını kontrol et.
 - Klasör çıkarıldığında ve yeniden tarama başladığında önceki seçimlerin temizlendiğini doğrula. Sorunlu kaynak testinde diğer kaynakların sonuçlarını ve sorun ayrıntılarını kontrol et.
 
@@ -45,6 +46,7 @@ swift test --disable-xctest --disable-sandbox --cache-path .build/swiftpm-cache 
 - Kendi oluşturduğun bir yerel kopyayı işaretleyip **İşaretlileri Taşı** ile Mac Çöp Sepeti’ne gönder. Özgün klasörü kontrol et, uygulamayı yeniden aç ve **Taşıma Geçmişi** üzerinden geri al. Dosya içeriğinin aynı kaldığını doğrula.
 - Geri alma başarısızlık denemesi için özgün konuma farklı içerikte bir test dosyası koy. Geri alma bu dosyayı korumalı. Deneme dosyasını başka bir yere taşıdıktan sonra kaydı yeniden dene.
 - SwiftPM’in Command Line Tools ile artımlı derlemesi `TestingMacros` hatası verirse mevcut araç setindeki eklentiyi test komutuna açıkça ver. Test komutuna `-Xswiftc -load-plugin-library -Xswiftc "$(xcode-select -p)/usr/lib/swift/host/plugins/testing/libTestingMacros.dylib"` ekle.
+- Bu geliştirme oturumunda paralel Swift Testing çalıştırması takılırsa doğrulama için `--no-parallel` kullanılabilir. Gerçek medya ve 5.000 grup testleri bu seçenekle geçti.
 
 ## SMB/NFS denemesi
 

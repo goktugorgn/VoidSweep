@@ -24,12 +24,14 @@ final class SweepModel {
     @ObservationIgnored private var worker: Task<ScanReport, Error>?
     @ObservationIgnored private var activeScan: UUID?
     @ObservationIgnored private let cleanup = CleanupService()
+    @ObservationIgnored private var detailsCache: [DetailsCacheKey: MediaDetails] = [:]
+    private var reviewBeforeAutomaticMarks: ReviewMarks?
     private var scanReport: ScanReport?
     private var movedFromScan: Set<URL> = []
-    private var filesByID: [URL: PhotoFile] = [:]
+    private var filesByID: [URL: MediaFile] = [:]
     private var resultOrder: [URL: Int] = [:]
 
-    var focusedFile: PhotoFile? {
+    var focusedFile: MediaFile? {
         guard let id = selection.min(by: {
             resultOrder[$0, default: .max] < resultOrder[$1, default: .max]
         }) else { return nil }
@@ -39,6 +41,17 @@ final class SweepModel {
     var isBusy: Bool { isScanning || cleanupActivity != nil }
     var canStart: Bool { !sources.isEmpty && !isBusy }
     var canMove: Bool { !review.marked.isEmpty && !isBusy }
+    var canUndoAutomaticMarks: Bool { reviewBeforeAutomaticMarks != nil && !isBusy }
+
+    func details(for file: MediaFile) async -> MediaDetails? {
+        guard let groupID = review.groupID(for: file.id) else { return nil }
+        let key = DetailsCacheKey(groupID: groupID, kind: file.kind)
+        if let cached = detailsCache[key] { return cached }
+        guard let details = await MediaDetails.read(from: file),
+              !Task.isCancelled, review.groupID(for: file.id) == groupID else { return nil }
+        detailsCache[key] = details
+        return details
+    }
 
     func chooseFolders() {
         guard !isBusy else { return }
@@ -120,6 +133,7 @@ final class SweepModel {
 
     func markSelection() {
         guard !isBusy else { return }
+        reviewBeforeAutomaticMarks = nil
         let keptCount = review.mark(selection)
         status = keptCount > 0
             ? "Her grupta en az bir dosya işaretsiz bırakıldı."
@@ -128,7 +142,32 @@ final class SweepModel {
 
     func unmarkSelection() {
         guard !isBusy else { return }
+        reviewBeforeAutomaticMarks = nil
         review.unmark(selection)
+        status = nil
+    }
+
+    func markAutomatically() {
+        guard !isBusy, let report, !report.groups.isEmpty else { return }
+        let previous = review
+        review.markAutomatically()
+        if previous.marked != review.marked {
+            reviewBeforeAutomaticMarks = previous
+        }
+        status = "Her grupta en son değiştirilen kopya korundu."
+    }
+
+    func undoAutomaticMarks() {
+        guard !isBusy, let previous = reviewBeforeAutomaticMarks else { return }
+        review = previous
+        reviewBeforeAutomaticMarks = nil
+        status = "Otomatik işaretleme geri alındı."
+    }
+
+    func preserve(_ id: URL) {
+        guard !isBusy else { return }
+        reviewBeforeAutomaticMarks = nil
+        review.preserve(id)
         status = nil
     }
 
@@ -218,6 +257,7 @@ final class SweepModel {
     private func show(_ report: ScanReport, keepingReview: Bool = false) {
         let previousMarks = keepingReview ? review.marked : []
         self.report = report
+        reviewBeforeAutomaticMarks = nil
         review = ReviewMarks(groups: report.groups)
         review.mark(previousMarks)
         let files = report.groups.flatMap(\.files)
@@ -234,11 +274,18 @@ final class SweepModel {
         status = nil
         cleanupStatus = nil
         cleanupIssues = []
+        detailsCache = [:]
+        reviewBeforeAutomaticMarks = nil
         review = ReviewMarks(groups: [])
         selection = []
         filesByID = [:]
         resultOrder = [:]
     }
+}
+
+private struct DetailsCacheKey: Hashable {
+    let groupID: String
+    let kind: MediaKind
 }
 
 enum CleanupActivity {

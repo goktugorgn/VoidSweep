@@ -4,7 +4,7 @@ import SwiftUI
 import VoidSweepCore
 
 struct ThumbnailView: View {
-    let file: PhotoFile
+    let file: MediaFile
     let pixelSize: Int
     var cornerRadius: CGFloat = 6
     var placeholderSize: CGFloat = 14
@@ -20,13 +20,13 @@ struct ThumbnailView: View {
                         .resizable()
                         .scaledToFit()
                 } else {
-                    Image(systemName: "photo")
+                    Image(systemName: file.kind == .photo ? "photo" : "film")
                         .font(.system(size: placeholderSize))
                         .foregroundStyle(.tertiary)
                 }
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
-            .accessibilityLabel(unavailable ? "Önizleme oluşturulamadı" : "Fotoğraf önizlemesi")
+            .accessibilityLabel(unavailable ? "Önizleme oluşturulamadı" : "Dosya önizlemesi")
             .task(id: requestKey) {
                 image = nil
                 unavailable = false
