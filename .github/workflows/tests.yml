@@ -1,0 +1,47 @@
+name: VoidSweep tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+          xcrun --sdk macosx --show-sdk-version
+
+      - name: Run Swift Testing and measure coverage
+        run: |
+          swift test --disable-xctest --no-parallel --enable-code-coverage \
+            --xunit-output "$RUNNER_TEMP/tests.xml"
+          python3 scripts/test-summary.py "$RUNNER_TEMP/tests.xml" "$(swift test --show-codecov-path)" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - name: Build and verify release app
+        run: |
+          ./scripts/build-app.sh -c release
+          app=dist/VoidSweep.app
+          plutil -lint "$app/Contents/Info.plist"
+          test -x "$app/Contents/MacOS/VoidSweep"
+          cmp scripts/VoidSweep.icns "$app/Contents/Resources/VoidSweep.icns"
+          cmp LICENSE "$app/Contents/Resources/LICENSE"
+          codesign --verify --strict "$app"

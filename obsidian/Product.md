@@ -37,7 +37,7 @@ Seçilen NAS hedefi ve özel klasör tercihi uygulama yeniden açıldığında k
 
 **Taşıma Geçmişi → Geri Al** ile bir işlemi özgün konumuna döndür. Özgün yol doluysa mevcut dosya korunur ve kayıt yeniden denemek için kalır. Geri alma, taşınmış dosyaya, özgün klasöre ve özgün hacme erişim gerektirir. Uygulama kapatılıp açıldığında taşıma geçmişi kalır.
 
-Tarama sonrası değişen dosyalar, gruptaki korunacak kopyası kaybolan dosyalar ve aynı adlı eşlikçisi bulunan öğeler sorun olarak gösterilir. Başarılı dosyalar geçmişe girer. Kısmi işlemlerde kalan adaylar sonuçlarda incelenebilir.
+Tarama sonrası değişen dosyalar, gruptaki korunacak kopyası kaybolan dosyalar ve aynı adlı eşlikçisi bulunan öğeler sorun olarak gösterilir. Başarılı dosyalar geçmişe girer. Geçmişte okunamayan kayıt sayısı gösterilir ve diğer işlemler geri alınabilir. Kısmi işlemlerde kalan adaylar sonuçlarda incelenebilir.
 
 ## Sınırlar ve açık kararlar
 

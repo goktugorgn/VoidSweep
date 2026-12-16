@@ -44,12 +44,26 @@ struct CleanupJournal: Sendable {
         try FileManager.default.removeItem(at: location(entry.id))
     }
 
-    func entries() throws -> [CleanupEntry] {
-        try FileManager.default.contentsOfDirectory(
+    func entries() throws -> (valid: [CleanupEntry], unreadable: Int) {
+        let files = try FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
         )
-        .filter { $0.pathExtension == "json" }
-        .map { try JSONDecoder().decode(CleanupEntry.self, from: Data(contentsOf: $0)) }
+        var valid: [CleanupEntry] = []
+        var unreadable = 0
+        let decoder = JSONDecoder()
+        for file in files where file.pathExtension == "json" {
+            // An interrupted or copied record must never hide other entries or
+            // authorize removal of a different record by its embedded ID.
+            guard (try? FileSnapshot(url: file)) != nil,
+                  let entry = try? decoder.decode(CleanupEntry.self, from: Data(contentsOf: file)),
+                  file.lastPathComponent == location(entry.id).lastPathComponent,
+                  entry.original.isFileURL, entry.destination?.isFileURL != false else {
+                unreadable += 1
+                continue
+            }
+            valid.append(entry)
+        }
+        return (valid, unreadable)
     }
 
     private func location(_ id: UUID) -> URL {

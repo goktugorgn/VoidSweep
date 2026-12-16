@@ -2,6 +2,14 @@
 
 [Dashboard](Dashboard.md) · Güncel davranış için [Ürün](Product.md) ve [Mimari](Architecture.md)
 
+## SMB üzerinde fotoğraf okuma · 2026-12-16
+
+Synology DS223 üzerinde Image I/O'nun URL tabanlı kaynağı açıldığında aynı dosyanın SMB üzerinden bildirilen `ctime` değeri değişti. Bu yüzden her görsel aday değişmiş sayıldı. Fotoğraf izi ve öznitelikleri için doğrulanmış salt okunur dosya tanıtıcısına bağlı bir `CGDataProvider` kullanıyoruz. Böylece `ctime` denetimi korunuyor ve dosyanın tamamını belleğe alma zorunluluğu oluşmuyor. [Gerçek paylaşım sonuçları](Validation.md)
+
+## Geri alma ve görsel indeks · 2026-12-16
+
+Aynı yol farklı taramalarda farklı dosyalara ait olabilir. Bu nedenle oturumdaki geri alma güncellemesi işlem kimliğiyle sınırlandı. Okunamayan kayıtlar diğer işlemleri engellemez. En çok dört bit farkta ayrık bloklarla aday arama, daha geniş aralıkta ardışık iz karşılaştırması kullanılıyor. Skor ve %100 kuralı korundu.
+
 ## MIT lisansı · 2026-12-16
 
 Göktuğ Örgün’ün isteğiyle VoidSweep [MIT Lisansı](../LICENSE) ile sunuluyor. Telif bildirimi kaynak deponun kökünde, aynı lisans metni uygulama paketinin kaynaklarında yer alır. [README](../README.md) üzerinde lisans ve geliştirici rozetleri bulunur.

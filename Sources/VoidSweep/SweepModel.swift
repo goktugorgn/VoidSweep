@@ -20,8 +20,7 @@ final class SweepModel {
     private(set) var history: [CleanupBatch] = []
     private(set) var historyError: String?
     private(set) var cleanupActivity: CleanupActivity?
-    private(set) var recycleFolder = UserDefaults.standard.string(forKey: "nasRecycleFolder")
-        .map { URL(filePath: $0, directoryHint: .isDirectory) }
+    private(set) var recycleFolder: URL?
     var selection: Set<URL> = []
 
     @ObservationIgnored private var worker: Task<ScanReport, Error>?
@@ -31,13 +30,22 @@ final class SweepModel {
     @ObservationIgnored private var groupingWorker: Task<ScanReport, Error>?
     @ObservationIgnored private var groupingRequest: UUID?
     @ObservationIgnored private var similarityIndex: PhotoSimilarityIndex?
-    @ObservationIgnored private let cleanup = CleanupService()
+    @ObservationIgnored private let cleanup: CleanupService
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var detailsCache: [DetailsCacheKey: MediaDetails] = [:]
     private var reviewBeforeAutomaticMarks: ReviewMarks?
     private var scanReport: ScanReport?
     private var movedFromScan: Set<URL> = []
+    private var scanBatches: Set<UUID> = []
     private var filesByID: [URL: MediaFile] = [:]
     private var resultOrder: [URL: Int] = [:]
+
+    init(cleanup: CleanupService = CleanupService(), defaults: UserDefaults = .standard) {
+        self.cleanup = cleanup
+        self.defaults = defaults
+        recycleFolder = defaults.string(forKey: "nasRecycleFolder")
+            .map { URL(filePath: $0, directoryHint: .isDirectory) }
+    }
 
     var focusedFile: MediaFile? {
         guard let id = selection.min(by: {
@@ -291,7 +299,7 @@ final class SweepModel {
 
     func setRecycleFolder(_ url: URL?) {
         recycleFolder = url?.standardizedFileURL
-        UserDefaults.standard.set(recycleFolder?.path, forKey: "nasRecycleFolder")
+        defaults.set(recycleFolder?.path, forKey: "nasRecycleFolder")
     }
 
     func undo(_ batch: CleanupBatch) {
@@ -303,9 +311,12 @@ final class SweepModel {
 
     func loadHistory() async {
         do {
-            history = try await cleanup.history()
-            historyError = nil
+            let report = try await cleanup.historyReport()
+            history = report.batches
+            historyError = report.unreadable == 0 ? nil
+                : "\(report.unreadable.formatted()) geri alma kaydı okunamadı. Kayıtlar diskte korundu."
         } catch {
+            history = []
             historyError = error.localizedDescription
         }
     }
@@ -330,11 +341,12 @@ final class SweepModel {
     }
 
     private func applyCleanup(_ result: CleanupResult, activity: CleanupActivity) {
-        let needsRescan = activity == .undoing && scanReport != nil
-            && !result.completed.isSubset(of: movedFromScan)
-        if !result.completed.isEmpty {
+        let previousScan = activity == .undoing && !scanBatches.contains(result.batchID)
+        let needsRescan = previousScan && scanReport != nil && !result.completed.isEmpty
+        if !previousScan && !result.completed.isEmpty {
             switch activity {
             case .moving:
+                scanBatches.insert(result.batchID)
                 movedFromScan.formUnion(result.completed)
             case .undoing:
                 movedFromScan.subtract(result.completed)
@@ -351,7 +363,7 @@ final class SweepModel {
         cleanupStatus = "\(count) dosya \(action)\(failure)\(rescan)"
     }
 
-    private func addSources(_ urls: [URL]) {
+    func addSources(_ urls: [URL]) {
         guard !isBusy else { return }
         var existing = Set(sources)
         let additions = urls.map(\.standardizedFileURL).filter { existing.insert($0).inserted }
@@ -379,6 +391,7 @@ final class SweepModel {
         report = nil
         scanReport = nil
         movedFromScan = []
+        scanBatches = []
         status = nil
         cleanupStatus = nil
         cleanupIssues = []

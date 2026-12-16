@@ -19,6 +19,15 @@ Finder’dan açılacak uygulama `dist/VoidSweep.app` altında oluşur. Ad hoc i
 
 Simge değiştirilirken kökteki `VoidSweep.png` ile birlikte `scripts/VoidSweep.icns` güncellenir. macOS’un `iconutil` aracı 16, 32, 128, 256 ve 512 noktalık standart ve 2× PNG’lerden oluşan bir `.iconset` dizinini `.icns` dosyasına dönüştürür. Paketleme betiği hazır simgeyi uygulamaya ekler.
 
+## GitHub Actions
+
+[Tests](../.github/workflows/tests.yml) push, pull request ve elle tetiklemede `xcode-27` üzerinde sıralı Swift Testing, kapsam özeti ve release paket kontrolü çalıştırır. Özet için yerel komutlar
+
+```sh
+swift test --disable-xctest --no-parallel --enable-code-coverage --xunit-output .build/tests.xml
+python3 scripts/test-summary.py .build/tests.xml "$(swift test --show-codecov-path)"
+```
+
 ## Paket kontrolü
 
 Sürüm ve derleme numarası `scripts/Info.plist` içinden gelir. Sürüm değiştiğinde `Dashboard.md`, `Status.md` ve `Validation.md` içindeki güncel kayıtları paketle eşleştir.
@@ -54,6 +63,24 @@ swift test --scratch-path .build/cleanup-tests --disable-xctest --no-parallel \
   --config-path .build/swiftpm-config --security-path .build/swiftpm-security
 ```
 
+Depo taşındıktan sonra `SwiftShims` veya eski modül önbelleği yolu hatası alınırsa tek başına yeni bir `--scratch-path` yeterli olmayabilir. Aşağıdaki komutlar hem derleme hem önbellek için yeni dizin oluşturur ve kapsam özetini aynı derlemeden okur.
+
+```sh
+mkdir -p .build
+run_dir="$(mktemp -d "$PWD/.build/verification.XXXXXX")"
+export CLANG_MODULE_CACHE_PATH="$run_dir/clang-cache"
+export SWIFTPM_MODULECACHE_OVERRIDE="$CLANG_MODULE_CACHE_PATH"
+mkdir -p "$CLANG_MODULE_CACHE_PATH"
+opts=(--disable-sandbox --cache-path "$run_dir/cache" --config-path "$run_dir/config" --security-path "$run_dir/security")
+swift test --scratch-path "$run_dir/tests" --disable-xctest --no-parallel "${opts[@]}" \
+  -Xswiftc -load-plugin-library \
+  -Xswiftc "$(xcode-select -p)/usr/lib/swift/host/plugins/testing/libTestingMacros.dylib" \
+  --enable-code-coverage --xunit-output "$run_dir/tests.xml"
+python3 scripts/test-summary.py "$run_dir/tests.xml" \
+  "$(swift test --scratch-path "$run_dir/tests" "${opts[@]}" --show-codecov-path)"
+./scripts/build-app.sh -c release -debug-info-format none --scratch-path "$run_dir/release" "${opts[@]}"
+```
+
 Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi. Makro yükleme parametresi Command Line Tools’un `TestingMacros` kütüphanesini açıkça gösterir. Yönetilen ortamda release sembol üretimi `dsymutil` hatası verirse `-debug-info-format none` yerel release paketini üretmeye yeter.
 
 ## Yerel arayüz denemesi
@@ -78,6 +105,7 @@ Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi
 ## SMB ve NFS denemesi
 
 - Mac’e bağlı, değiştirmeye yetkin olduğun bir deneme paylaşımında küçük bir klasör seç. Beklenen kopyaları yereldeki sonuçla karşılaştır.
+- Salt okunur taramada PNG ve JPEG örnekleriyle %100’den %90’a geç. Görsel iz hazırlığında değişmiş dosya uyarısı oluşmadığını ve fotoğraf çözünürlüğünün okunabildiğini kontrol et. Ölçümde keşfedilen medya boyutunu, aynı boyuttaki SHA-256 adaylarının bayt toplamını ve ilk görsel hazırlık süresini ayrı tut.
 - Yazılabilir `#recycle` bulunan bir SMB test paylaşımı kullan. Bir kopyayı **Paylaşımın Çöp Kutusu** ile taşı ve özgün konumuna geri al. Ayırma klasörüyle ve **Klasör Seç** ile gösterilen farklı bir mevcut klasörle tekrar et. Her üçünde de hedef yolunu, korunan kopyayı ve geri gelen dosyanın içeriğini denetle.
 - Çöp kutusu kapalı veya erişimi kısıtlı bir test paylaşımında çöp seçeneğinin bir dosya sorunu ürettiğini ve kaynağın yerinde kaldığını kontrol et. Aynı paylaşımda yazılabilir bir kökte ayırma seçeneğini dene.
 - Yalnız ağ kökünü, ardından yerel ve ağ köklerini birlikte tara. Okuma izni eksik bir alt klasörde sorun kaydını kontrol et. Aynı paylaşımda taramayı iptal etmeyi dene.

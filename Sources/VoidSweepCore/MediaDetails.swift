@@ -38,7 +38,7 @@ public struct MediaDetails: Sendable {
 
     private static func readPhoto(_ file: MediaFile) -> Self? {
         let options = [kCGImageSourceShouldCache as String: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(file.url as CFURL, options),
+        guard let source = file.photoSource(options: options),
               let properties = CGImageSourceCopyPropertiesAtIndex(
                 source, CGImageSourceGetPrimaryImageIndex(source), options
               ) as? [String: Any] else { return nil }

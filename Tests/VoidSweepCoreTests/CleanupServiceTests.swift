@@ -256,3 +256,186 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     #expect(try await service.moveMarked([copy], in: restoredGroups, nasDestination: .holdingFolder).completed == [copy])
     #expect(try exists(keeper))
 }
+
+@Test func invalidJournalFilesCannotHideOrRemoveAValidRecovery() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let original = try fixture.write("share/Photos/a.jpg", bytes: Data([1]))
+    try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let service = networkService(fixture, share: photos.deletingLastPathComponent())
+    _ = try await service.moveMarked([original], in: report.groups, nasDestination: .holdingFolder)
+    let journal = try fixture.directory("journal")
+    let valid = try #require(try FileManager.default.contentsOfDirectory(
+        at: journal, includingPropertiesForKeys: nil
+    ).first { $0.pathExtension == "json" })
+    let corrupt = try fixture.write("journal/broken.json", bytes: Data("{".utf8))
+    let wrongID = journal.appending(path: "\(UUID()).json")
+    try FileManager.default.copyItem(at: valid, to: wrongID)
+    let linked = journal.appending(path: "\(UUID()).json")
+    try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: valid)
+
+    let history = try await service.historyReport()
+    #expect(history.unreadable == 3)
+    let batch = try #require(history.batches.first)
+    #expect(batch.remainingCount == 1)
+    let result = try await service.undo(batchID: batch.id)
+    #expect(result.completed == [original])
+    #expect(result.issues.isEmpty)
+    #expect(try await service.history().isEmpty)
+    #expect(try exists(corrupt))
+    #expect(try exists(wrongID))
+    #expect(try exists(linked))
+}
+
+@Test func undoOfOlderBatchCannotSubstituteAnotherFileIntoNewScan() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let original = try fixture.write("share/Photos/a.jpg", bytes: Data([1]))
+    try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
+    let service = networkService(fixture, share: photos.deletingLastPathComponent())
+    let scanner = ExactDuplicateScanner()
+    let first = try scanner.scan(roots: [photos])
+    _ = try await service.moveMarked([original], in: first.groups, nasDestination: .holdingFolder)
+    let previous = try #require(try await service.history().first)
+    try fixture.write("share/Photos/a.jpg", bytes: Data([2]))
+    let onlyCopy = try fixture.write("share/Photos/c.jpg", bytes: Data([2]))
+    let second = try scanner.scan(roots: [photos])
+    _ = try await service.moveMarked([original], in: second.groups, nasDestination: .holdingFolder)
+    let undo = try await service.undo(batchID: previous.id)
+    #expect(try Data(contentsOf: original) == Data([1]))
+    let attempt = try await service.moveMarked(
+        [onlyCopy], in: second.refreshingFiles(from: undo).groups, nasDestination: .holdingFolder
+    )
+    #expect(attempt.completed.isEmpty)
+    #expect(attempt.issues.map(\.url) == [onlyCopy])
+    #expect(try exists(onlyCopy))
+}
+
+@Test func keeperIsRecheckedAfterPreparingTheDestination() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let share = photos.deletingLastPathComponent()
+    let keeper = try fixture.write("share/Photos/a.jpg", bytes: Data([3]))
+    let selected = try fixture.write("share/Photos/b.jpg", bytes: Data([3]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let service = CleanupService(
+        journalDirectory: fixture.root.appending(path: "journal", directoryHint: .isDirectory),
+        volumeAt: { folder in
+            if folder.lastPathComponent == CleanupLocations.holdingName {
+                try Data([4]).write(to: keeper, options: .atomic)
+            }
+            return fixtureVolume(share)
+        }, trash: { _ in nil }
+    )
+    let moved = try await service.moveMarked([selected], in: report.groups, nasDestination: .holdingFolder)
+    #expect(moved.completed.isEmpty)
+    #expect(moved.issues.map(\.url) == [selected])
+    #expect(try exists(selected))
+    #expect(try await service.history().isEmpty)
+}
+
+@Test func cleanupRejectsAllMarkedGroupEvenWithoutReviewModel() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let a = try fixture.write("share/Photos/a.jpg", bytes: Data([1]))
+    let b = try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let service = networkService(fixture, share: photos.deletingLastPathComponent())
+    let result = try await service.moveMarked([a, b], in: report.groups, nasDestination: .holdingFolder)
+    #expect(result.completed.isEmpty)
+    #expect(Set(result.issues.map(\.url)) == [a, b])
+    #expect(try exists(a))
+    #expect(try exists(b))
+    #expect(try await service.history().isEmpty)
+}
+
+@Test func undoRejectsDifferentMountAndRetriesOnOriginalShare() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let share = photos.deletingLastPathComponent()
+    let original = try fixture.write("share/Photos/a.jpg", bytes: Data([1]))
+    try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let service = networkService(fixture, share: share)
+    let move = try await service.moveMarked([original], in: report.groups, nasDestination: .holdingFolder)
+    let other = CleanupService(
+        journalDirectory: fixture.root.appending(path: "journal", directoryHint: .isDirectory),
+        volumeAt: { _ in
+            MountedVolume(root: share, source: "other:/share", fileSystem: "smbfs", isLocal: false, volumeUUID: nil)
+        }, trash: { _ in nil }
+    )
+    let blocked = try await other.undo(batchID: move.batchID)
+    #expect(blocked.issues.map(\.url) == [original])
+    #expect(try !exists(original))
+    #expect(try await other.history().count == 1)
+    #expect(try await service.undo(batchID: move.batchID).completed == [original])
+}
+
+@Test func undoOfMultipleFilesKeepsMissingAndChangedDestinationsPending() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let share = photos.deletingLastPathComponent()
+    let a = try fixture.write("share/Photos/a.jpg", bytes: Data([1]))
+    let b = try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
+    let c = try fixture.write("share/Photos/c.jpg", bytes: Data([1]))
+    try fixture.write("share/Photos/d.jpg", bytes: Data([1]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let service = networkService(fixture, share: share)
+    let move = try await service.moveMarked([a,b,c], in: report.groups, nasDestination: .holdingFolder)
+    let files = try storedPhotos(in: photos.appending(path: CleanupLocations.holdingName))
+    let first = try #require(files.first { $0.lastPathComponent == "a.jpg" })
+    let second = try #require(files.first { $0.lastPathComponent == "b.jpg" })
+    try FileManager.default.removeItem(at: first)
+    try Data([2]).write(to: second, options: .atomic)
+    let undo = try await service.undo(batchID: move.batchID)
+    #expect(undo.completed == [c])
+    #expect(Set(undo.issues.map(\.url)) == [a,b])
+    #expect(try await service.history().first?.remainingCount == 2)
+    #expect(try Data(contentsOf: second) == Data([2]))
+    #expect(try !exists(a))
+    #expect(try !exists(b))
+}
+
+@Test func symlinkedHoldingFolderIsNeverUsed() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let other = try fixture.directory("elsewhere")
+    let selected = try fixture.write("share/Photos/a.png", bytes: Data([1]))
+    try fixture.write("share/Photos/b.png", bytes: Data([1]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    try FileManager.default.createSymbolicLink(
+        at: photos.appending(path: CleanupLocations.holdingName), withDestinationURL: other
+    )
+    let service = networkService(fixture, share: photos.deletingLastPathComponent())
+    let result = try await service.moveMarked([selected], in: report.groups, nasDestination: .holdingFolder)
+    #expect(result.issues.map(\.url) == [selected])
+    #expect(try exists(selected))
+    #expect(try FileManager.default.contentsOfDirectory(atPath: other.path).isEmpty)
+}
+
+@Test func failedTrashCallLeavesSourceAndNoPhantomJournalRecord() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("photos")
+    let chosen = try fixture.write("photos/a.mov", bytes: Data([1]))
+    try fixture.write("photos/b.mov", bytes: Data([1]))
+    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let service = CleanupService(
+        journalDirectory: fixture.root.appending(path: "journal", directoryHint: .isDirectory),
+        volumeAt: MountedVolume.read,
+        trash: { _ in throw CocoaError(.fileWriteNoPermission) }
+    )
+    let result = try await service.moveMarked([chosen], in: report.groups, nasDestination: .shareRecycle)
+    #expect(result.completed.isEmpty)
+    #expect(result.issues.map(\.url) == [chosen])
+    #expect(try exists(chosen))
+    #expect(try await service.history().isEmpty)
+}

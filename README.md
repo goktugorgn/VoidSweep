@@ -64,7 +64,7 @@ Uygulamayı depo kökünden derleyip açabilirsin.
 open dist/VoidSweep.app
 ```
 
-Betik, yerelde çalıştırmak için ad hoc imzalı `dist/VoidSweep.app` paketi üretir. Çekirdek testleri SwiftPM üzerinden çalışır.
+Betik, yerelde çalıştırmak için ad hoc imzalı `dist/VoidSweep.app` paketi üretir. Çekirdek ve uygulama modeli testleri SwiftPM üzerinden çalışır. [GitHub Actions](.github/workflows/tests.yml) test kapsamını raporlar ve release paketini denetler.
 
 ```sh
 swift test --disable-xctest --no-parallel

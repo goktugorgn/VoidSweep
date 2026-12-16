@@ -38,7 +38,7 @@ public struct PhotoSimilarityIndex: Sendable {
             var lastIssue: ScanIssue?
             for file in group.files where !removed.contains(file.id) {
                 do {
-                    let fingerprint = try PhotoFingerprint.read(file)
+                    let fingerprint = try autoreleasepool { try PhotoFingerprint.read(file) }
                     variants.append(Variant(id: group.id, files: group.files, fingerprint: fingerprint))
                     lastIssue = nil
                     break
@@ -61,7 +61,7 @@ public struct PhotoSimilarityIndex: Sendable {
                     continue
                 }
                 let file = MediaFile(url: candidate.url, scanRoot: candidate.root, kind: .photo, snapshot: snapshot)
-                let fingerprint = try PhotoFingerprint.read(file)
+                let fingerprint = try autoreleasepool { try PhotoFingerprint.read(file) }
                 variants.append(Variant(id: file.id.absoluteString, files: [file], fingerprint: fingerprint))
             } catch is CancellationError {
                 throw CancellationError()
@@ -82,12 +82,13 @@ public struct PhotoSimilarityIndex: Sendable {
     public func results(
         from report: ScanReport, threshold requestedThreshold: Int, excluding removed: Set<URL> = []
     ) throws -> ScanReport {
+        try Task.checkCancellation()
         let threshold = min(100, max(10, requestedThreshold))
         let exact = report.excluding(removed)
         guard threshold < 100 else { return exact }
 
         let available = variants.compactMap { variant -> AvailableVariant? in
-            let files = variant.files.filter { !removed.contains($0.id) }
+            let files = removed.isEmpty ? variant.files : variant.files.filter { !removed.contains($0.id) }
             guard let first = files.first else { return nil }
             let best = files.dropFirst().reduce(first) { current, candidate in
                 DuplicateGroup.prefer(candidate, over: current) ? candidate : current
@@ -100,13 +101,12 @@ public struct PhotoSimilarityIndex: Sendable {
             return pathOrder($0.best.url, $1.best.url)
         }
 
-        var anchors = HammingIndex()
+        var anchors = HammingIndex(radius: PhotoFingerprint.maximumHashDistance(at: threshold))
         var clusters: [Cluster] = []
-        let radius = PhotoFingerprint.maximumHashDistance(at: threshold)
         for version in available {
             try Task.checkCancellation()
             var match: (index: Int, score: Int)?
-            for index in anchors.matches(version.fingerprint.hash, radius: radius) {
+            for index in anchors.matches(version.fingerprint.hash) {
                 let score = version.fingerprint.score(comparedTo: clusters[index].anchor.fingerprint)
                 guard score >= threshold else { continue }
                 if let current = match, score < current.score || (score == current.score && index > current.index) {
@@ -119,7 +119,7 @@ public struct PhotoSimilarityIndex: Sendable {
                 clusters[match.index].members.append(version)
                 clusters[match.index].minimumScore = min(clusters[match.index].minimumScore, match.score)
             } else {
-                anchors.insert(version.fingerprint.hash, groupIndex: clusters.count)
+                anchors.insert(version.fingerprint.hash)
                 clusters.append(Cluster(anchor: version))
             }
         }
@@ -127,6 +127,7 @@ public struct PhotoSimilarityIndex: Sendable {
         var includedInSimilar: Set<String> = []
         var similar: [DuplicateGroup] = []
         for cluster in clusters where !cluster.members.isEmpty {
+            try Task.checkCancellation()
             let versions = [cluster.anchor] + cluster.members
             includedInSimilar.formUnion(versions.map(\.id))
             let files = versions.flatMap { version in
@@ -176,46 +177,44 @@ private struct Cluster {
     var minimumScore = 99
 }
 
-// Metric pruning checks only anchors whose Hamming distance could meet the requested score.
-private struct HammingIndex {
-    private struct Node {
-        let hash: UInt64
-        var groupIndices: [Int]
-        var children: [Int: Int] = [:]
+// With at most r different bits, at least one of r + 1 disjoint blocks
+// must be identical. For wider radii, short blocks yield too many hits,
+// so compare the contiguous hashes directly instead of building buckets.
+struct HammingIndex {
+    private let radius: Int
+    private let blockWidth: Int
+    private var blocks: [[UInt64: [Int]]]
+    private var hashes: [UInt64] = []
+
+    init(radius: Int) {
+        self.radius = radius
+        blockWidth = 63 / (radius + 1)
+        blocks = Array(repeating: [:], count: radius <= 4 ? radius + 1 : 0)
     }
 
-    private var nodes: [Node] = []
-
-    mutating func insert(_ hash: UInt64, groupIndex: Int) {
-        var cursor = 0
-        while cursor < nodes.count {
-            let distance = (nodes[cursor].hash ^ hash).nonzeroBitCount
-            if distance == 0 {
-                nodes[cursor].groupIndices.append(groupIndex)
-                return
-            }
-            if let child = nodes[cursor].children[distance] {
-                cursor = child
-            } else {
-                nodes[cursor].children[distance] = nodes.count
-                break
-            }
-        }
-        nodes.append(Node(hash: hash, groupIndices: [groupIndex]))
+    private func key(_ hash: UInt64, block: Int) -> UInt64 {
+        (hash >> (block * blockWidth)) & ((1 << blockWidth) - 1)
     }
 
-    func matches(_ hash: UInt64, radius: Int) -> [Int] {
-        guard !nodes.isEmpty else { return [] }
-        var pending = [0]
-        var result: [Int] = []
-        while let index = pending.popLast() {
-            let node = nodes[index]
-            let distance = (node.hash ^ hash).nonzeroBitCount
-            if distance <= radius { result.append(contentsOf: node.groupIndices) }
-            for (edge, child) in node.children where abs(edge - distance) <= radius {
-                pending.append(child)
+    mutating func insert(_ hash: UInt64) {
+        for block in blocks.indices {
+            let value = key(hash, block: block)
+            blocks[block][value, default: []].append(hashes.count)
+        }
+        hashes.append(hash)
+    }
+
+    func matches(_ hash: UInt64) -> [Int] {
+        if blocks.isEmpty {
+            return hashes.indices.filter { (hashes[$0] ^ hash).nonzeroBitCount <= radius }
+        }
+        var matches = Set<Int>()
+        for block in blocks.indices {
+            guard let candidates = blocks[block][key(hash, block: block)] else { continue }
+            for index in candidates where (hashes[index] ^ hash).nonzeroBitCount <= radius {
+                matches.insert(index)
             }
         }
-        return result
+        return Array(matches)
     }
 }

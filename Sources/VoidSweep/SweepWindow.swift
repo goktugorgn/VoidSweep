@@ -453,8 +453,9 @@ struct SweepWindow: View {
                 return count + group.files.filter { model.review.marked.contains($0.id) }.count
             } ?? 0
             if similarCount > 0 {
-                Text("\(similarCount.formatted()) dosya benzer fotoğraf gruplarından işaretlendi.")
+                Text("\(similarCount.formatted()) dosya benzer fotoğraf gruplarından işaretlendi. Farklı kareler de eşleşebilir. Korunacak fotoğrafları kontrol edin.")
                     .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Picker("NAS hedefi", selection: $nasDestination) {
                 ForEach(NASCleanupDestination.allCases) { destination in
@@ -520,7 +521,8 @@ struct SweepWindow: View {
             if let error = model.historyError {
                 Text(error)
                     .foregroundStyle(.secondary)
-            } else if model.history.isEmpty {
+            }
+            if model.history.isEmpty && model.historyError == nil {
                 ContentUnavailableView("Geri alınacak taşıma yok", systemImage: "clock.arrow.circlepath")
             } else {
                 List(model.history) { batch in

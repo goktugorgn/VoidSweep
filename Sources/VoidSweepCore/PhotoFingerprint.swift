@@ -12,7 +12,7 @@ struct PhotoFingerprint: Sendable {
         try Task.checkCancellation()
         guard try FileSnapshot(url: file.url) == file.snapshot else { throw FingerprintError.changed }
         let options = [kCGImageSourceShouldCache as String: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(file.url as CFURL, options) else {
+        guard let source = file.photoSource(options: options) else {
             throw FingerprintError.unreadable
         }
         let index = CGImageSourceGetPrimaryImageIndex(source)
@@ -57,7 +57,7 @@ struct PhotoFingerprint: Sendable {
     }
 
     static func maximumHashDistance(at threshold: Int) -> Int {
-        min(63, Int(ceil(Double(100 - threshold) * 63 / 135)))
+        min(63, (100 - threshold) * 63 / 135)
     }
 
     private static let size = 32

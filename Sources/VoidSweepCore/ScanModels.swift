@@ -15,7 +15,7 @@ public struct MediaFile: Identifiable, Sendable {
     public var filenameFormat: String { url.pathExtension.uppercased() }
 
     func refreshingSnapshot(from cleanup: CleanupResult) -> Self {
-        guard let latest = cleanup.restoredSnapshots[id] else { return self }
+        guard let latest = cleanup.restoredSnapshots[id], snapshot.matchesAfterMove(latest) else { return self }
         return Self(url: url, scanRoot: scanRoot, kind: kind, snapshot: latest, photoQuality: photoQuality)
     }
 }
@@ -74,6 +74,7 @@ public struct ScanReport: Sendable {
     }
 
     public func excluding(_ urls: Set<URL>) -> ScanReport {
+        guard !urls.isEmpty else { return self }
         let visibleGroups = groups.compactMap { group -> DuplicateGroup? in
             let remaining = group.files.filter { !urls.contains($0.id) }
             guard remaining.count > 1 else { return nil }

@@ -106,3 +106,61 @@ struct ScanFixture {
         try? FileManager.default.removeItem(at: root)
     }
 }
+
+@Test func scanSkipsHiddenEmptyPackageAndTrashContentsAndReportsFinalProgress() throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    for name in [".hidden", "#Recycle", "Test.app", ".Trashes", ".VoidSweep-Quarantine", ".VoidSweep-Recycle"] {
+        _ = try fixture.directory(name)
+        try fixture.write("\(name)/ignored.png", bytes: Data([1]))
+    }
+    try fixture.write("empty.png", bytes: Data())
+    try fixture.write("movie.MOV", bytes: Data([1, 2]))
+    try fixture.write("a.png", bytes: Data([1]))
+    try fixture.write("b.PNG", bytes: Data([1]))
+    var updates: [ScanProgress] = []
+    let report = try ExactDuplicateScanner().scan(roots: [fixture.root]) { updates.append($0) }
+    #expect(report.mediaCount == 3)
+    #expect(report.groups.count == 1)
+    #expect(updates.first?.phase == .discovering)
+    let last = try #require(updates.last)
+    #expect(last.phase == .comparing)
+    #expect(last.mediaCount == 3)
+    #expect(last.candidateCount == 2)
+    #expect(last.comparedCount == 2)
+}
+
+@Test func errorsAreCountedBeyondTheDetailLimitAndDoNotMaskOtherResults() throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let missing = (0..<260).map { fixture.root.appending(path: "missing-\($0)", directoryHint: .isDirectory) }
+    let file = try fixture.write("x.jpg", bytes: Data([1]))
+    try fixture.write("y.jpg", bytes: Data([1]))
+    let report = try ExactDuplicateScanner().scan(roots: missing + [file, fixture.root])
+    #expect(report.issueCount == 261)
+    #expect(report.issues.count == 250)
+    #expect(report.groups.count == 1)
+    let index = try PhotoSimilarityIndex(report: report)
+    let visual = try index.results(from: report, threshold: 90)
+    #expect(visual.issueCount == 262)
+    #expect(visual.issues.count == 250)
+    #expect(visual.groups.first?.match == .exact)
+}
+
+@Test func symlinkSubstitutedAfterDiscoveryIsRejectedDuringHashing() throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let original = try fixture.write("a.png", bytes: Data([1]))
+    let swapped = try fixture.write("b.png", bytes: Data([1]))
+    try fixture.write("c.png", bytes: Data([1]))
+    let report = try ExactDuplicateScanner().scan(roots: [fixture.root]) { progress in
+        guard progress.phase == .comparing, progress.comparedCount == 0 else { return }
+        do {
+            try FileManager.default.removeItem(at: swapped)
+            try FileManager.default.createSymbolicLink(at: swapped, withDestinationURL: original)
+        } catch { Issue.record(error) }
+    }
+    #expect(report.issues.map(\.url) == [swapped])
+    #expect(report.groups.first?.files.count == 2)
+    #expect(report.groups.first?.files.contains { $0.id == swapped } == false)
+}

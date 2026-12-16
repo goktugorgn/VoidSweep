@@ -1,6 +1,7 @@
 import Foundation
 
 public struct CleanupResult: Sendable {
+    public let batchID: UUID
     public private(set) var completed: Set<URL> = []
     public private(set) var issues: [ScanIssue] = []
     private(set) var restoredSnapshots: [URL: FileSnapshot] = [:]
@@ -40,13 +41,19 @@ public actor CleanupService {
     }
 
     public func history() throws -> [CleanupBatch] {
+        try historyReport().batches
+    }
+
+    public func historyReport() throws -> (batches: [CleanupBatch], unreadable: Int) {
         try journal.withLock {
-            let batches = Dictionary(grouping: try journal.entries(), by: \.batchID)
-            return batches.compactMap { id, entries in
+            let records = try journal.entries()
+            let batches = Dictionary(grouping: records.valid, by: \.batchID)
+            let history = batches.compactMap { id, entries -> CleanupBatch? in
                 guard let date = entries.first?.date else { return nil }
                 return CleanupBatch(id: id, date: date, remainingCount: entries.count)
             }
             .sorted { $0.date > $1.date }
+            return (history, records.unreadable)
         }
     }
 
@@ -57,7 +64,7 @@ public actor CleanupService {
         try journal.withLock {
             let batchID = UUID()
             let date = Date()
-            var result = CleanupResult()
+            var result = CleanupResult(batchID: batchID)
             var directoryNames: [URL: Set<String>] = [:]
 
             for group in groups {
@@ -76,7 +83,7 @@ public actor CleanupService {
                         guard isCurrent(photo) else { throw CleanupError.stalePhoto }
                         try verifyCompanions(of: photo, cache: &directoryNames)
                         try move(
-                            photo, batchID: batchID, date: date, nasDestination: nasDestination,
+                            photo, keepers: keepers, batchID: batchID, date: date, nasDestination: nasDestination,
                             recycleFolder: recycleFolder, result: &result
                         )
                     } catch {
@@ -90,8 +97,8 @@ public actor CleanupService {
 
     public func undo(batchID: UUID) throws -> CleanupResult {
         try journal.withLock {
-            var result = CleanupResult()
-            for entry in try journal.entries() where entry.batchID == batchID {
+            var result = CleanupResult(batchID: batchID)
+            for entry in try journal.entries().valid where entry.batchID == batchID {
                 do {
                     try restore(entry, result: &result)
                 } catch {
@@ -103,7 +110,7 @@ public actor CleanupService {
     }
 
     private func move(
-        _ photo: MediaFile, batchID: UUID, date: Date,
+        _ photo: MediaFile, keepers: [MediaFile], batchID: UUID, date: Date,
         nasDestination: NASCleanupDestination, recycleFolder: URL?, result: inout CleanupResult
     ) throws {
         let volume = try volumeAt(photo.url.deletingLastPathComponent())
@@ -127,10 +134,13 @@ public actor CleanupService {
                 createdDirectory = directory
                 try CleanupLocations.verifyDirectory(directory)
                 guard try volumeAt(directory) == volume else { throw CleanupError.volumeChanged }
-                guard isCurrent(photo) else { throw CleanupError.stalePhoto }
+            }
+            // Creating the journal and NAS directories can take time.
+            guard keepers.contains(where: isCurrent) else { throw CleanupError.keeperMissing }
+            guard isCurrent(photo) else { throw CleanupError.stalePhoto }
+            if let destination {
                 try CleanupLocations.move(photo.url, to: destination)
             } else {
-                guard isCurrent(photo) else { throw CleanupError.stalePhoto }
                 entry.destination = try trash(photo.url)
             }
             result.completed(photo.url)
@@ -171,7 +181,7 @@ public actor CleanupService {
             if let resolved = try? URL(
                 resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
                 relativeTo: nil, bookmarkDataIsStale: &stale
-            ), resolved.standardizedFileURL == storedDestination.standardizedFileURL {
+            ), resolved.path(percentEncoded: false) == storedDestination.path(percentEncoded: false) {
                 destination = resolved
             }
         }
@@ -191,9 +201,11 @@ public actor CleanupService {
 
             try CleanupLocations.move(destination, to: entry.original)
         }
-        result.completed(entry.original, restoredSnapshot: try? FileSnapshot(url: entry.original))
+        let restored = try FileSnapshot(url: entry.original)
+        guard entry.snapshot.matchesAfterMove(restored) else { throw CleanupError.stalePhoto }
+        result.completed(entry.original, restoredSnapshot: restored)
         try journal.remove(entry)
-        if !entry.volume.isLocal {
+        if !entry.volume.isLocal, storedDestination.deletingLastPathComponent().lastPathComponent == entry.id.uuidString {
             // A recovery batch may leave an empty per-item directory after undo.
             // Remove only that directory, and only if it is still empty.
             removeEmptyDirectory(storedDestination.deletingLastPathComponent())

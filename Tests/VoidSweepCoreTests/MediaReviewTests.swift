@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import ImageIO
 import Testing
@@ -76,4 +77,70 @@ import UniformTypeIdentifiers
 
     try Data([1]).write(to: photo, options: .atomic)
     #expect(await MediaDetails.read(from: original) == nil)
+}
+
+@Test func photoProviderKeepsReadingTheVerifiedFileAfterPathReplacement() throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    var bytes = Data(repeating: 12, count: 1_048_576)
+    bytes.append(contentsOf: [34, 56, 78])
+    let url = try fixture.write("original.png", bytes: bytes)
+    let file = MediaFile(url: url, scanRoot: fixture.root, kind: .photo, snapshot: try FileSnapshot(url: url))
+    let provider = try #require(file.photoDataProvider())
+    try Data(repeating: 0, count: bytes.count).write(to: url, options: .atomic)
+    let read = try #require(provider.data)
+    #expect((read as Data) == bytes)
+    #expect(file.photoDataProvider() == nil)
+    #expect(throws: (any Error).self) { try PhotoFingerprint.read(file) }
+}
+
+@Test func photoProviderRejectsSymlinksEvenWhenTheirTargetMatchesTheSnapshot() throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let target = try fixture.write("target.jpg", bytes: Data([1]))
+    let url = fixture.root.appending(path: "link.jpg")
+    try FileManager.default.createSymbolicLink(at: url, withDestinationURL: target)
+    let file = MediaFile(url: url, scanRoot: fixture.root, kind: .photo, snapshot: try FileSnapshot(url: target))
+    #expect(file.photoDataProvider() == nil)
+}
+
+@Test func readsRotatedVideoDimensionsDurationFrameRateAndCodec() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let movie = fixture.root.appending(path: "sample.mov")
+    let writer = try AVAssetWriter(outputURL: movie, fileType: .mov)
+    // Pass JPEG samples through so the test does not depend on a video encoder.
+    let jpeg = fixture.root.appending(path: "frame.jpg")
+    try writePhoto(jpeg, width: 160, height: 96, variant: 0, type: .jpeg)
+    let data = try Data(contentsOf: jpeg)
+    let format = try CMVideoFormatDescription(videoCodecType: .jpeg, width: 160, height: 96)
+    let input = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: format)
+    input.transform = CGAffineTransform(rotationAngle: .pi / 2)
+    let receiver = writer.inputReceiver(for: input)
+    try writer.start()
+    writer.startSession(atSourceTime: .zero)
+    for index in 0..<4 {
+        let timing = CMSampleTimingInfo(
+            duration: CMTime(value: 1, timescale: 4),
+            presentationTimeStamp: CMTime(value: Int64(index), timescale: 4), decodeTimeStamp: .invalid
+        )
+        let sample = CMReadySampleBuffer(
+            dataBuffer: CMReadOnlyDataBlockBuffer(data), formatDescription: format,
+            sampleProperties: [.init(size: data.count, timing: timing)]
+        )
+        try await receiver.append(.init(sample))
+    }
+    writer.endSession(atSourceTime: CMTime(value: 1, timescale: 1))
+    receiver.finish()
+    await writer.finishWriting()
+    try #require(writer.status == .completed)
+    try FileManager.default.copyItem(at: movie, to: fixture.root.appending(path: "copy.mov"))
+    let report = try ExactDuplicateScanner().scan(roots: [fixture.root])
+    let video = try #require(report.groups.first?.files.first)
+    let details = try #require(await MediaDetails.read(from: video))
+    #expect(details.resolution?.width == 96)
+    #expect(details.resolution?.height == 160)
+    #expect(details.duration == 1)
+    #expect(details.frameRate == 4)
+    #expect(details.codec == "jpeg")
 }

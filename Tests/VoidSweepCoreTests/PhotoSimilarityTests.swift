@@ -94,3 +94,97 @@ func writePhoto(_ path: URL, width: Int, height: Int, variant: Int, type: UTType
     CGImageDestinationAddImage(destination, image, properties)
     #expect(CGImageDestinationFinalize(destination))
 }
+
+@Test func hammingCandidatesMatchExhaustiveSearchAtEveryVisualThreshold() {
+    var state: UInt64 = 123
+    var hashes = (0..<256).map { _ in
+        state = state &* 6_364_136_223_846_793_005 &+ 1
+        return state >> 1
+    }
+    // Exercise exact collisions, every distance and changes spread across blocks.
+    let query = hashes[0]
+    for distance in 0...63 {
+        hashes.append(query ^ ((UInt64(1) << distance) - 1))
+    }
+    hashes.append(query ^ 0x1001_0010_0100_1001)
+    for threshold in 10..<100 {
+        let radius = PhotoFingerprint.maximumHashDistance(at: threshold)
+        var index = HammingIndex(radius: radius)
+        for hash in hashes { index.insert(hash) }
+        for probe in hashes.prefix(8) {
+            let expected = hashes.indices.filter {
+                135 * (probe ^ hashes[$0]).nonzeroBitCount <= 63 * (100 - threshold)
+            }
+            #expect(index.matches(probe).sorted() == expected)
+        }
+    }
+}
+
+@Test func similarPhotosMustMatchTheAnchorDirectlyAndRespectAspectRatio() throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    // Uniform grays have the same structural hash. At 90%, adjacent shades
+    // match but the darkest and lightest do not.
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    for (name, width, height, gray) in [
+        ("a", 400, 300, 0.4), ("b", 320, 240, 0.46), ("c", 240, 180, 0.52), ("d", 100, 200, 0.4)
+    ] {
+        let context = try #require(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        context.setFillColor(red: gray, green: gray, blue: gray, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let file = fixture.root.appending(path: "\(name).png")
+        let writer = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(writer, try #require(context.makeImage()), nil)
+        try #require(CGImageDestinationFinalize(writer))
+    }
+    let report = try ExactDuplicateScanner().scan(roots: [fixture.root])
+    let index = try PhotoSimilarityIndex(report: report)
+    let regular = try index.results(from: report, threshold: 90)
+    #expect(regular.groups.flatMap(\.files).map(\.name) == ["a.png", "b.png"])
+    let broad = try index.results(from: report, threshold: 10)
+    #expect(broad.groups.flatMap(\.files).map(\.name) == ["a.png", "b.png", "c.png"])
+}
+
+@Test func visualIndexUsesFallbackCopyAndDoesNotRereadFilesWhenRegrouping() throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let first = fixture.root.appending(path: "a.png")
+    let second = fixture.root.appending(path: "b.png")
+    let resized = fixture.root.appending(path: "c.jpg")
+    try writePhoto(first, width: 640, height: 480, variant: 0, type: .png)
+    try FileManager.default.copyItem(at: first, to: second)
+    try writePhoto(resized, width: 240, height: 180, variant: 0, type: .jpeg)
+    let report = try ExactDuplicateScanner().scan(roots: [fixture.root])
+    try FileManager.default.removeItem(at: first)
+    var progress: [PhotoSimilarityIndex.Progress] = []
+    let index = try PhotoSimilarityIndex(report: report) { progress.append($0) }
+    #expect(progress.first?.total == 2)
+    #expect(progress.last?.completed == 2)
+    try FileManager.default.removeItem(at: second)
+    try FileManager.default.removeItem(at: resized)
+    let cached = try index.results(from: report, threshold: 90, excluding: [first])
+    #expect(cached.issueCount == 0)
+    #expect(cached.groups.first?.files.map(\.id) == [second, resized])
+}
+
+@Test func cancelledFingerprintWorkAndRegroupingThrowCancellation() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    try writePhoto(fixture.root.appending(path: "a.png"), width: 40, height: 30, variant: 0, type: .png)
+    let report = try ExactDuplicateScanner().scan(roots: [fixture.root])
+    let task = Task.detached {
+        try PhotoSimilarityIndex(report: report) { _ in
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+    }
+    await #expect(throws: CancellationError.self) { try await task.value }
+    let index = try PhotoSimilarityIndex(report: report)
+    let grouping = Task.detached {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return try index.results(from: report, threshold: 90)
+    }
+    await #expect(throws: CancellationError.self) { try await grouping.value }
+}

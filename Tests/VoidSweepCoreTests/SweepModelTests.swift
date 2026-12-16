@@ -1,0 +1,151 @@
+import Foundation
+import Testing
+@testable import VoidSweep
+@testable import VoidSweepCore
+
+@MainActor
+private func waitForIdle(_ model: SweepModel) async throws {
+    let deadline = ContinuousClock.now + .seconds(10)
+    while model.isBusy {
+        try #require(ContinuousClock.now < deadline, "Timed out waiting for SweepModel")
+        try await Task.sleep(for: .milliseconds(10))
+    }
+}
+
+@MainActor
+@Test func reviewSelectionAutomaticUndoAndRapidThresholdChangesStaySeparate() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let first = fixture.root.appending(path: "first.png")
+    let second = fixture.root.appending(path: "second.png")
+    let small = fixture.root.appending(path: "small.jpg")
+    try writePhoto(first, width: 640, height: 480, variant: 0, type: .png)
+    try FileManager.default.copyItem(at: first, to: second)
+    try writePhoto(small, width: 240, height: 180, variant: 0, type: .jpeg)
+    let model = SweepModel(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
+    #expect(model.similarityThreshold == 90)
+    model.addSources([fixture.root, fixture.root])
+    #expect(model.sources.count == 1)
+    model.startScan()
+    #expect(model.isScanning)
+    model.setSimilarityThreshold(10)
+    #expect(model.similarityThreshold == 90)
+    try await waitForIdle(model)
+    #expect(model.report?.groups.first?.files.count == 3)
+    model.selection = [small]
+    #expect(model.focusedFile?.id == small)
+    #expect(model.review.marked.isEmpty)
+    model.markSelection()
+    model.selection = [first]
+    model.markAutomatically()
+    #expect(model.review.marked.count == 2)
+    #expect(model.canUndoAutomaticMarks)
+    model.undoAutomaticMarks()
+    #expect(model.review.marked == [small])
+    #expect(model.selection == [first])
+    model.markAutomatically()
+    model.setSimilarityThreshold(75)
+    #expect(model.review.marked.isEmpty)
+    model.setSimilarityThreshold(10)
+    model.setSimilarityThreshold(110)
+    try await waitForIdle(model)
+    #expect(model.similarityThreshold == 100)
+    #expect(model.report?.groups.first?.match == .exact)
+    #expect(model.report?.groups.first?.files.count == 2)
+    #expect(!model.canMove)
+    #expect(!model.canUndoAutomaticMarks)
+    model.setSimilarityThreshold(0)
+    try await waitForIdle(model)
+    #expect(model.similarityThreshold == 10)
+    #expect(model.report?.groups.first?.files.count == 3)
+    model.preserve(first)
+    #expect(model.review.marked == [second, small])
+    model.removeSource(fixture.root)
+    #expect(model.report == nil)
+    #expect(model.review.marked.isEmpty)
+    #expect(model.selection.isEmpty)
+    #expect(!model.canStart)
+}
+
+@MainActor
+@Test func cancelledScanCanRestartWithoutPublishingStaleResults() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    try fixture.write("first.mov", bytes: Data([3]))
+    try fixture.write("second.mov", bytes: Data([3]))
+    let model = SweepModel(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
+    model.addSources([fixture.root])
+    model.startScan()
+    model.cancelScan()
+    #expect(model.isCancelling)
+    try await waitForIdle(model)
+    #expect(model.report == nil)
+    #expect(model.progress == nil)
+    #expect(model.canStart)
+    model.startScan()
+    try await waitForIdle(model)
+    #expect(model.report?.groups.count == 1)
+    #expect(model.report?.groups.first?.match == .exact)
+    #expect(model.status == nil)
+}
+
+@MainActor
+@Test func onlyUndoFromCurrentScanReintroducesMovedPaths() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("photos")
+    let trash = try fixture.directory("trash")
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let service = CleanupService(
+        journalDirectory: fixture.root.appending(path: "journal", directoryHint: .isDirectory),
+        volumeAt: MountedVolume.read,
+        trash: { file in
+            let destination = trash.appending(path: UUID().uuidString)
+            try FileManager.default.moveItem(at: file, to: destination)
+            return destination
+        }
+    )
+    let model = SweepModel(cleanup: service, defaults: defaults)
+    model.setRecycleFolder(trash)
+    #expect(SweepModel(cleanup: service, defaults: defaults).recycleFolder == trash)
+    model.setRecycleFolder(nil)
+    #expect(defaults.string(forKey: "nasRecycleFolder") == nil)
+    let path = try fixture.write("photos/a.mov", bytes: Data([1]))
+    try fixture.write("photos/b.mov", bytes: Data([1]))
+    model.addSources([photos])
+    model.setSimilarityThreshold(100)
+    model.startScan()
+    try await waitForIdle(model)
+    model.selection = [path]
+    model.markSelection()
+    model.moveMarked(to: .holdingFolder)
+    try await waitForIdle(model)
+    #expect(model.report?.groups.isEmpty == true)
+    let old = try #require(model.history.first)
+    try fixture.write("photos/a.mov", bytes: Data([2]))
+    try fixture.write("photos/c.mov", bytes: Data([2]))
+    model.startScan()
+    try await waitForIdle(model)
+    model.selection = [path]
+    model.markSelection()
+    model.moveMarked(to: .holdingFolder)
+    try await waitForIdle(model)
+    let recent = try #require(model.history.first { $0.id != old.id })
+    model.undo(old)
+    try await waitForIdle(model)
+    try #require(model.cleanupIssues.isEmpty, "Undo failed \(model.cleanupIssues.map(\.message))")
+    #expect(model.report?.groups.isEmpty == true)
+    #expect(try Data(contentsOf: path) == Data([1]))
+    model.undo(recent)
+    try await waitForIdle(model)
+    #expect(model.cleanupIssues.count == 1)
+    #expect(model.history.count == 1)
+    try FileManager.default.moveItem(at: path, to: fixture.root.appending(path: "saved.mov"))
+    model.undo(recent)
+    try await waitForIdle(model)
+    #expect(model.report?.groups.first?.files.count == 2)
+    #expect(model.history.isEmpty)
+    #expect(try Data(contentsOf: path) == Data([2]))
+}
