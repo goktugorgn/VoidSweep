@@ -68,6 +68,8 @@ struct MediaInspector: View {
 
     private var matchExplanation: String {
         switch model.review.group(for: file.id)?.match {
+        case .motion:
+            return "Beş kare eşleşti. Ses ve diğer sahneler farklı olabilir. Quick Look ile inceleyip elle işaretleyin."
         case .similar:
             return "Otomatik seçim piksel sayısını, ardından biçim ve bit derinliğini değerlendirir."
         default:

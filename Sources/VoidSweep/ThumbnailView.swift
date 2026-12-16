@@ -68,7 +68,8 @@ struct ThumbnailView: View {
 private enum ThumbnailCache {
     static let images: NSCache<NSString, NSImage> = {
         let cache = NSCache<NSString, NSImage>()
-        cache.totalCostLimit = 64 * 1_024 * 1_024
+        let mib = 1_024 * 1_024
+        cache.totalCostLimit = min(192 * mib, max(32 * mib, Int(ProcessInfo.processInfo.physicalMemory / 256)))
         return cache
     }()
 }

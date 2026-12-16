@@ -4,7 +4,7 @@ import Testing
 import UniformTypeIdentifiers
 @testable import VoidSweepCore
 
-@Test func resizedAndReencodedPhotosGroupBelowOneHundredAndKeepHigherResolution() throws {
+@Test func resizedAndReencodedPhotosGroupBelowOneHundredAndKeepHigherResolution() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let source = fixture.root.appending(path: "a-original.png")
@@ -22,8 +22,8 @@ import UniformTypeIdentifiers
     try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 200)], ofItemAtPath: exact.path())
     try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 300)], ofItemAtPath: resized.path())
 
-    let exactReport = try ExactDuplicateScanner().scan(roots: [fixture.root])
-    let index = try PhotoSimilarityIndex(report: exactReport)
+    let exactReport = try await ExactDuplicateScanner().scan(roots: [fixture.root])
+    let index = try await PhotoSimilarityIndex(report: exactReport)
     let strict = try index.results(from: exactReport, threshold: 100)
     #expect(strict.groups.count == 2)
     #expect(strict.groups.allSatisfy { $0.match == .exact && $0.files.count == 2 })
@@ -52,7 +52,7 @@ import UniformTypeIdentifiers
     #expect(remaining.groups.first?.match == .exact)
 }
 
-@Test func sameResolutionPrefersLosslessPhotoOverANewerLossyExport() throws {
+@Test func sameResolutionPrefersLosslessPhotoOverANewerLossyExport() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let png = fixture.root.appending(path: "photo.png")
@@ -61,8 +61,8 @@ import UniformTypeIdentifiers
     try writePhoto(jpeg, width: 320, height: 240, variant: 0, type: .jpeg)
     try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 100)], ofItemAtPath: png.path())
     try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 200)], ofItemAtPath: jpeg.path())
-    let exact = try ExactDuplicateScanner().scan(roots: [fixture.root])
-    let index = try PhotoSimilarityIndex(report: exact)
+    let exact = try await ExactDuplicateScanner().scan(roots: [fixture.root])
+    let index = try await PhotoSimilarityIndex(report: exact)
     let result = try index.results(from: exact, threshold: 90)
     var review = ReviewMarks(groups: result.groups)
     review.markAutomatically()
@@ -120,7 +120,7 @@ func writePhoto(_ path: URL, width: Int, height: Int, variant: Int, type: UTType
     }
 }
 
-@Test func similarPhotosMustMatchTheAnchorDirectlyAndRespectAspectRatio() throws {
+@Test func similarPhotosMustMatchTheAnchorDirectlyAndRespectAspectRatio() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     // Uniform grays have the same structural hash. At 90%, adjacent shades
@@ -140,15 +140,15 @@ func writePhoto(_ path: URL, width: Int, height: Int, variant: Int, type: UTType
         CGImageDestinationAddImage(writer, try #require(context.makeImage()), nil)
         try #require(CGImageDestinationFinalize(writer))
     }
-    let report = try ExactDuplicateScanner().scan(roots: [fixture.root])
-    let index = try PhotoSimilarityIndex(report: report)
+    let report = try await ExactDuplicateScanner().scan(roots: [fixture.root])
+    let index = try await PhotoSimilarityIndex(report: report)
     let regular = try index.results(from: report, threshold: 90)
     #expect(regular.groups.flatMap(\.files).map(\.name) == ["a.png", "b.png"])
     let broad = try index.results(from: report, threshold: 10)
     #expect(broad.groups.flatMap(\.files).map(\.name) == ["a.png", "b.png", "c.png"])
 }
 
-@Test func visualIndexUsesFallbackCopyAndDoesNotRereadFilesWhenRegrouping() throws {
+@Test func visualIndexUsesFallbackCopyAndDoesNotRereadFilesWhenRegrouping() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let first = fixture.root.appending(path: "a.png")
@@ -157,10 +157,10 @@ func writePhoto(_ path: URL, width: Int, height: Int, variant: Int, type: UTType
     try writePhoto(first, width: 640, height: 480, variant: 0, type: .png)
     try FileManager.default.copyItem(at: first, to: second)
     try writePhoto(resized, width: 240, height: 180, variant: 0, type: .jpeg)
-    let report = try ExactDuplicateScanner().scan(roots: [fixture.root])
+    let report = try await ExactDuplicateScanner().scan(roots: [fixture.root])
     try FileManager.default.removeItem(at: first)
     var progress: [PhotoSimilarityIndex.Progress] = []
-    let index = try PhotoSimilarityIndex(report: report) { progress.append($0) }
+    let index = try await PhotoSimilarityIndex(report: report) { progress.append($0) }
     #expect(progress.first?.total == 2)
     #expect(progress.last?.completed == 2)
     try FileManager.default.removeItem(at: second)
@@ -174,14 +174,14 @@ func writePhoto(_ path: URL, width: Int, height: Int, variant: Int, type: UTType
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     try writePhoto(fixture.root.appending(path: "a.png"), width: 40, height: 30, variant: 0, type: .png)
-    let report = try ExactDuplicateScanner().scan(roots: [fixture.root])
+    let report = try await ExactDuplicateScanner().scan(roots: [fixture.root])
     let task = Task.detached {
-        try PhotoSimilarityIndex(report: report) { _ in
+        try await PhotoSimilarityIndex(report: report) { _ in
             withUnsafeCurrentTask { $0?.cancel() }
         }
     }
     await #expect(throws: CancellationError.self) { try await task.value }
-    let index = try PhotoSimilarityIndex(report: report)
+    let index = try await PhotoSimilarityIndex(report: report)
     let grouping = Task.detached {
         withUnsafeCurrentTask { $0?.cancel() }
         return try index.results(from: report, threshold: 90)

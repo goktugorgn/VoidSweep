@@ -20,7 +20,7 @@ public struct MediaFile: Identifiable, Sendable {
     }
 }
 
-struct PhotoQuality: Comparable, Sendable {
+struct PhotoQuality: Comparable, Sendable, Codable {
     let pixels: UInt64
     let formatPreference: Int
     let bitDepth: Int
@@ -34,6 +34,7 @@ public struct DuplicateGroup: Identifiable, Sendable {
     public enum Match: Equatable, Sendable {
         case exact
         case similar(minimumScore: Int)
+        case motion(minimumScore: Int)
     }
 
     public let id: String
@@ -64,7 +65,11 @@ public struct ScanReport: Sendable {
     public let mediaCount: Int
     public let issues: [ScanIssue]
     public let issueCount: Int
-    var photos: [ScanCandidate] = []
+    var candidates: [ScanCandidate] = []
+    var cache: ScanCache?
+    public internal(set) var reusedDigests = 0
+    public internal(set) var reusedVisuals = 0
+    public internal(set) var cacheUnavailable = false
 
     public func refreshingFiles(from cleanup: CleanupResult) -> ScanReport {
         let updated = groups.map { group in
@@ -85,7 +90,8 @@ public struct ScanReport: Sendable {
 
     func replacingGroups(_ groups: [DuplicateGroup], addingIssues additional: [ScanIssue] = [], issueCount count: Int = 0) -> Self {
         Self(groups: groups, mediaCount: mediaCount, issues: Array((issues + additional).prefix(250)),
-             issueCount: issueCount + count, photos: photos)
+             issueCount: issueCount + count, candidates: candidates, cache: cache,
+             reusedDigests: reusedDigests, reusedVisuals: reusedVisuals, cacheUnavailable: cacheUnavailable)
     }
 }
 

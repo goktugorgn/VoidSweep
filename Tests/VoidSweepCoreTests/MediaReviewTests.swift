@@ -67,7 +67,7 @@ import UniformTypeIdentifiers
     #expect(CGImageDestinationFinalize(destination))
     try FileManager.default.copyItem(at: photo, to: duplicate)
 
-    let report = try ExactDuplicateScanner().scan(roots: [fixture.root])
+    let report = try await ExactDuplicateScanner().scan(roots: [fixture.root])
     let original = try #require(report.groups.first?.files.first { $0.id == photo })
     let details = try #require(await MediaDetails.read(from: original))
     #expect(details.resolution?.width == 48)
@@ -135,7 +135,7 @@ import UniformTypeIdentifiers
     await writer.finishWriting()
     try #require(writer.status == .completed)
     try FileManager.default.copyItem(at: movie, to: fixture.root.appending(path: "copy.mov"))
-    let report = try ExactDuplicateScanner().scan(roots: [fixture.root])
+    let report = try await ExactDuplicateScanner().scan(roots: [fixture.root])
     let video = try #require(report.groups.first?.files.first)
     let details = try #require(await MediaDetails.read(from: video))
     #expect(details.resolution?.width == 96)

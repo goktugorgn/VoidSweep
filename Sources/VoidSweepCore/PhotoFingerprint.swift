@@ -1,8 +1,9 @@
+import Accelerate
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-struct PhotoFingerprint: Sendable {
+struct PhotoFingerprint: Sendable, Codable {
     let hash: UInt64
     private let colors: [UInt8]
     private let aspect: Double
@@ -16,6 +17,13 @@ struct PhotoFingerprint: Sendable {
             throw FingerprintError.unreadable
         }
         let index = CGImageSourceGetPrimaryImageIndex(source)
+        let fingerprint = try frame(source, index: index)
+        guard try FileSnapshot(url: file.url) == file.snapshot else { throw FingerprintError.changed }
+        return fingerprint
+    }
+
+    static func frame(_ source: CGImageSource, index: Int) throws -> Self {
+        let options = [kCGImageSourceShouldCache as String: false] as CFDictionary
         let thumbnailOptions = [
             kCGImageSourceCreateThumbnailFromImageAlways as String: true,
             kCGImageSourceCreateThumbnailWithTransform as String: true,
@@ -36,11 +44,16 @@ struct PhotoFingerprint: Sendable {
             bitDepth: depth
         )
 
+        return try frame(image, quality: quality)
+    }
+
+    static func frame(_ image: CGImage, quality: PhotoQuality) throws -> Self {
         let bitmap = try normalizedBitmap(image)
-        guard try FileSnapshot(url: file.url) == file.snapshot else { throw FingerprintError.changed }
         return Self(hash: perceptualHash(bitmap), colors: colorGrid(bitmap),
                     aspect: Double(image.width) / Double(image.height), quality: quality)
     }
+
+    var isValid: Bool { colors.count == 192 && aspect.isFinite && aspect > 0 && hash >> 63 == 0 }
 
     // An application-defined score. Reserve 100 for the independent byte comparison.
     func score(comparedTo other: Self) -> Int {
@@ -88,29 +101,22 @@ struct PhotoFingerprint: Sendable {
         return bytes
     }
 
-    private static func perceptualHash(_ pixels: [UInt8]) -> UInt64 {
-        var horizontal = [Double](repeating: 0, count: size * frequencies)
-        for row in 0..<size {
-            for column in 0..<size {
-                let pixel = (row * size + column) * 4
-                let light = 0.2126 * Double(pixels[pixel])
-                    + 0.7152 * Double(pixels[pixel + 1]) + 0.0722 * Double(pixels[pixel + 2])
-                for frequency in 0..<frequencies {
-                    horizontal[row * frequencies + frequency] += light * cosine[frequency][column]
-                }
-            }
-        }
+    private static let basis = cosine.flatMap { $0 }
+    private static let transposedBasis = (0..<size).flatMap { column in cosine.map { $0[column] } }
 
-        var coefficients: [Int] = []
-        for vertical in 0..<frequencies {
-            for horizontalFrequency in 0..<frequencies where vertical != 0 || horizontalFrequency != 0 {
-                var value = 0.0
-                for row in 0..<size {
-                    value += horizontal[row * frequencies + horizontalFrequency] * cosine[vertical][row]
-                }
-                coefficients.append(Int((value / Double(size * size) * 4).rounded()))
-            }
+    private static func perceptualHash(_ pixels: [UInt8]) -> UInt64 {
+        let n = vDSP_Length(size), k = vDSP_Length(frequencies)
+        var light = [Double](repeating: 0, count: size * size)
+        for i in light.indices {
+            let p = i * 4
+            light[i] = 0.2126 * Double(pixels[p]) + 0.7152 * Double(pixels[p + 1]) + 0.0722 * Double(pixels[p + 2])
         }
+        // Low-frequency 2D cosine transform using Accelerate's native matrix kernels.
+        var rows = [Double](repeating: 0, count: size * frequencies)
+        var spectrum = [Double](repeating: 0, count: frequencies * frequencies)
+        vDSP_mmulD(light, 1, transposedBasis, 1, &rows, 1, n, k, n)
+        vDSP_mmulD(basis, 1, rows, 1, &spectrum, 1, k, k, n)
+        let coefficients = spectrum.dropFirst().map { Int(($0 / Double(size * size) * 4).rounded()) }
         let median = coefficients.sorted()[coefficients.count / 2]
         return coefficients.enumerated().reduce(0) { bits, pair in
             pair.element > median ? bits | (UInt64(1) << pair.offset) : bits
@@ -148,14 +154,14 @@ struct PhotoFingerprint: Sendable {
     }
 }
 
-private enum FingerprintError: LocalizedError {
+enum FingerprintError: LocalizedError {
     case unreadable
     case changed
 
     var errorDescription: String? {
         switch self {
-        case .unreadable: "Görsel karşılaştırma için fotoğraf okunamadı."
-        case .changed: "Fotoğraf tarama sırasında değişti. Yeniden tarayın."
+        case .unreadable: "Görsel karşılaştırma için medya okunamadı."
+        case .changed: "Dosya tarama sırasında değişti. Yeniden tarayın."
         }
     }
 }

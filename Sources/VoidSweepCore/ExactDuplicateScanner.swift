@@ -3,13 +3,17 @@ import Darwin
 import Foundation
 
 public struct ExactDuplicateScanner: Sendable {
-    public init() {}
+    private let cacheDirectory: URL?
+
+    public init(cacheDirectory: URL? = nil) {
+        self.cacheDirectory = cacheDirectory
+    }
 
     public func scan(
         roots: [URL],
         excludingRecycleFolder: URL? = nil,
         onProgress: @escaping (ScanProgress) -> Void = { _ in }
-    ) throws -> ScanReport {
+    ) async throws -> ScanReport {
         var candidatesBySize: [Int64: [ScanCandidate]] = [:]
         var visitedFiles: Set<URL> = []
         var issues = IssueLog()
@@ -52,7 +56,7 @@ public struct ExactDuplicateScanner: Sendable {
                 continue
             }
 
-            for case let url as URL in entries {
+            while let url = entries.nextObject() as? URL {
                 try Task.checkCancellation()
                 if CleanupLocations.isHoldingFolder(url.lastPathComponent)
                     || CleanupLocations.contains(url, in: excludingRecycleFolder) {
@@ -64,12 +68,10 @@ public struct ExactDuplicateScanner: Sendable {
                 do {
                     let values = try url.resourceValues(forKeys: keySet)
                     guard values.isRegularFile == true, values.isSymbolicLink != true,
-                          let size = values.fileSize, size > 0,
-                          visitedFiles.insert(url.standardizedFileURL).inserted else {
-                        continue
-                    }
-
-                    let file = ScanCandidate(url: url.standardizedFileURL, root: root, kind: kind, byteCount: Int64(size))
+                          let size = values.fileSize, size > 0 else { continue }
+                    let path = url.standardizedFileURL
+                    guard visitedFiles.insert(path).inserted else { continue }
+                    let file = ScanCandidate(url: path, root: root, kind: kind, byteCount: Int64(size))
                     candidatesBySize[file.byteCount, default: []].append(file)
                     progress.send(phase: .discovering, mediaCount: visitedFiles.count)
                 } catch {
@@ -78,40 +80,37 @@ public struct ExactDuplicateScanner: Sendable {
             }
         }
 
-        let buckets = candidatesBySize.values.filter { $0.count > 1 }
-        let candidateCount = buckets.reduce(0) { $0 + $1.count }
-        var groups: [DuplicateGroup] = []
-        var comparedCount = 0
-
+        let cache = cacheDirectory.flatMap { ScanCache(directory: $0) }
+        let jobs = candidatesBySize.values.filter { $0.count > 1 }.flatMap { $0 }
+        let candidateCount = jobs.count
+        var comparedCount = 0, reused = 0
+        var matches: [String: [MediaFile]] = [:]
         progress.send(
             phase: .comparing, mediaCount: visitedFiles.count,
             candidateCount: candidateCount, force: true
         )
 
-        for bucket in buckets {
-            try Task.checkCancellation()
-            var matches: [String: [MediaFile]] = [:]
-            for candidate in bucket {
-                try Task.checkCancellation()
-                do {
-                    let (digest, photo) = try hash(candidate)
-                    matches[digest, default: []].append(photo)
-                } catch is CancellationError {
-                    throw CancellationError()
-                } catch {
-                    issues.record(candidate.url, error.localizedDescription)
-                }
-
-                comparedCount += 1
-                progress.send(
-                    phase: .comparing, mediaCount: visitedFiles.count,
-                    comparedCount: comparedCount, candidateCount: candidateCount
-                )
+        try await adaptiveReads(jobs) { candidate in
+            try await digest(candidate, cache: cache)
+        } consume: { candidate, result in
+            switch result {
+            case .success(let item):
+                if item.reused { reused += 1 }
+                let key = "\(candidate.byteCount):\(item.digest)"
+                matches[key, default: []].append(item.file)
+            case .failure(let error):
+                issues.record(candidate.url, error.localizedDescription)
             }
+            comparedCount += 1
+            progress.send(
+                phase: .comparing, mediaCount: visitedFiles.count,
+                comparedCount: comparedCount, candidateCount: candidateCount
+            )
+        }
 
-            for (digest, files) in matches where files.count > 1 {
-                groups.append(DuplicateGroup(id: digest, files: files.sorted { pathOrder($0.url, $1.url) }))
-            }
+        var groups: [DuplicateGroup] = []
+        for (key, files) in matches where files.count > 1 {
+            groups.append(DuplicateGroup(id: key, files: files.sorted { pathOrder($0.url, $1.url) }))
         }
 
         try Task.checkCancellation()
@@ -123,11 +122,34 @@ public struct ExactDuplicateScanner: Sendable {
             phase: .comparing, mediaCount: visitedFiles.count,
             comparedCount: comparedCount, candidateCount: candidateCount, force: true
         )
+        let failed = await cache?.failed ?? (cacheDirectory != nil)
         return ScanReport(
             groups: groups, mediaCount: visitedFiles.count,
             issues: issues.entries, issueCount: issues.count,
-            photos: candidatesBySize.values.flatMap { $0.filter { $0.kind == .photo } }
+            candidates: candidatesBySize.values.flatMap { $0 }, cache: cache,
+            reusedDigests: reused, cacheUnavailable: failed
         )
+    }
+
+    private func digest(
+        _ candidate: ScanCandidate, cache: ScanCache?
+    ) async throws -> (digest: String, file: MediaFile, reused: Bool) {
+        if let cache {
+            let snapshot = try FileSnapshot(url: candidate.url)
+            guard snapshot.byteCount == candidate.byteCount else { throw ReadError.changed }
+            let file = MediaFile(url: candidate.url, scanRoot: candidate.root, kind: candidate.kind, snapshot: snapshot)
+            if let key = await cache.key(for: file, purpose: "sha256"),
+               let digest = await cache.read(String.self, key: key),
+               digest.utf8.count == 64, digest.allSatisfy(\.isHexDigit) {
+                guard try FileSnapshot(url: file.url) == snapshot else { throw ReadError.changed }
+                return (digest, file, true)
+            }
+        }
+        let (digest, file) = try autoreleasepool { try hash(candidate) }
+        if let cache, let key = await cache.key(for: file, purpose: "sha256") {
+            await cache.store(digest, key: key)
+        }
+        return (digest, file, false)
     }
 
     private func hash(_ candidate: ScanCandidate) throws -> (String, MediaFile) {
@@ -147,7 +169,8 @@ public struct ExactDuplicateScanner: Sendable {
         var totalRead: Int64 = 0
         while true {
             try Task.checkCancellation()
-            guard let data = try handle.read(upToCount: 1_048_576), !data.isEmpty else { break }
+            let chunk = try autoreleasepool { try handle.read(upToCount: 1_048_576) }
+            guard let data = chunk, !data.isEmpty else { break }
             totalRead += Int64(data.count)
             guard totalRead <= before.byteCount else { throw ReadError.changed }
             hasher.update(data: data)

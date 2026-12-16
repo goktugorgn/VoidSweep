@@ -22,6 +22,8 @@ final class SweepModel {
     private(set) var cleanupActivity: CleanupActivity?
     private(set) var recycleFolder: URL?
     var selection: Set<URL> = []
+    private(set) var previousSources: [URL]
+    @ObservationIgnored private let cacheDirectory: URL?
 
     @ObservationIgnored private var worker: Task<ScanReport, Error>?
     @ObservationIgnored private var activeScan: UUID?
@@ -40,7 +42,12 @@ final class SweepModel {
     private var filesByID: [URL: MediaFile] = [:]
     private var resultOrder: [URL: Int] = [:]
 
-    init(cleanup: CleanupService = CleanupService(), defaults: UserDefaults = .standard) {
+    init(cleanup: CleanupService = CleanupService(), defaults: UserDefaults = .standard,
+         cacheDirectory: URL? = nil) {
+        self.cacheDirectory = cacheDirectory
+        previousSources = (defaults.stringArray(forKey: "lastScanRoots") ?? [])
+            .filter { $0.hasPrefix("/") }
+            .map { URL(filePath: $0, directoryHint: .isDirectory) }
         self.cleanup = cleanup
         self.defaults = defaults
         recycleFolder = defaults.string(forKey: "nasRecycleFolder")
@@ -102,6 +109,20 @@ final class SweepModel {
         clearResults()
     }
 
+    func restoreSources() {
+        guard !isBusy, sources.isEmpty, !previousSources.isEmpty else { return }
+        addSources(previousSources)
+        let saved = defaults.integer(forKey: "lastScanThreshold")
+        setSimilarityThreshold((10...100).contains(saved) ? saved : 90)
+        status = "Klasörleri kontrol edip Tara’ya basın. Değişmeyen dosyaların kayıtlı analizleri kullanılacak."
+    }
+
+    func forgetSources() {
+        previousSources = []
+        defaults.removeObject(forKey: "lastScanRoots")
+        defaults.removeObject(forKey: "lastScanThreshold")
+    }
+
     func startScan() {
         guard canStart else { return }
         clearResults()
@@ -109,6 +130,12 @@ final class SweepModel {
         let scanID = UUID()
         activeScan = scanID
         let roots = sources
+        let cacheDirectory = cacheDirectory
+        if cacheDirectory != nil {
+            previousSources = sources
+            defaults.set(sources.map { $0.path(percentEncoded: false) }, forKey: "lastScanRoots")
+            defaults.set(similarityThreshold, forKey: "lastScanThreshold")
+        }
         let recycleFolder = recycleFolder
         let publish: @Sendable (ScanProgress) -> Void = { [weak self] update in
             Task { @MainActor in
@@ -117,7 +144,7 @@ final class SweepModel {
             }
         }
         let task = Task.detached(priority: .userInitiated) {
-            try ExactDuplicateScanner().scan(
+            try await ExactDuplicateScanner(cacheDirectory: cacheDirectory).scan(
                 roots: roots, excludingRecycleFolder: recycleFolder, onProgress: publish
             )
         }
@@ -158,7 +185,10 @@ final class SweepModel {
         let threshold = min(100, max(10, value))
         guard threshold != similarityThreshold else { return }
         similarityThreshold = threshold
-        status = review.marked.isEmpty ? nil : "Eşik değişti; işaretler temizlendi."
+        if scanReport != nil && !previousSources.isEmpty {
+            defaults.set(threshold, forKey: "lastScanThreshold")
+        }
+        status = review.marked.isEmpty ? nil : "Eşik değişti ve işaretler temizlendi."
         review = ReviewMarks(groups: [])
         reviewBeforeAutomaticMarks = nil
         updateGroups()
@@ -209,7 +239,7 @@ final class SweepModel {
             }
         }
         let task = Task.detached(priority: .userInitiated) {
-            try PhotoSimilarityIndex(report: report, excluding: removed, onProgress: publish)
+            try await PhotoSimilarityIndex(report: report, excluding: removed, onProgress: publish)
         }
         indexWorker = task
         Task { @MainActor in
@@ -269,7 +299,11 @@ final class SweepModel {
         if previous.marked != review.marked {
             reviewBeforeAutomaticMarks = previous
         }
-        status = "Her grupta öncelikli kopya korundu."
+        let manual = report.groups.contains { group in
+            if case .motion = group.match { return true }
+            return false
+        }
+        status = manual ? "Benzer GIF ve video grupları elle incelemeye bırakıldı." : "Her grupta öncelikli kopya korundu."
     }
 
     func undoAutomaticMarks() {

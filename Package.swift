@@ -11,6 +11,9 @@ let package = Package(
     targets: [
         .target(name: "VoidSweepCore"),
         .executableTarget(name: "VoidSweep", dependencies: ["VoidSweepCore"]),
-        .testTarget(name: "VoidSweepCoreTests", dependencies: ["VoidSweepCore", "VoidSweep"])
+        .testTarget(
+            name: "VoidSweepCoreTests", dependencies: ["VoidSweepCore", "VoidSweep"],
+            resources: [.copy("Fixtures/Grays.mp4")]
+        )
     ]
 )

@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
     let recycle = try fixture.directory("share/#recycle")
     let keeper = try fixture.write("share/Photos/a.png", bytes: Data([1, 2, 3]))
     let selected = try fixture.write("share/Photos/b.png", bytes: Data([1, 2, 3]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     let share = photos.deletingLastPathComponent()
     let service = networkService(fixture, share: share)
 
@@ -22,7 +22,7 @@ import UniformTypeIdentifiers
     #expect(!(try exists(photos.appending(path: CleanupLocations.holdingName))))
     let stored = try #require(try storedPhotos(in: recycle).first)
     #expect(try Data(contentsOf: stored) == Data([1, 2, 3]))
-    #expect(try ExactDuplicateScanner().scan(roots: [share, recycle]).mediaCount == 1)
+    #expect(try await ExactDuplicateScanner().scan(roots: [share, recycle]).mediaCount == 1)
 
     // A new instance reads the persistent record and must never overwrite the replacement.
     let restarted = networkService(fixture, share: share)
@@ -51,7 +51,7 @@ import UniformTypeIdentifiers
     let share = photos.deletingLastPathComponent()
     try fixture.write("share/Photos/a.jpg", bytes: Data([2, 3]))
     let selected = try fixture.write("share/Photos/b.jpg", bytes: Data([2, 3]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     let service = networkService(fixture, share: share)
 
     let blocked = try await service.moveMarked([selected], in: report.groups, nasDestination: .shareRecycle)
@@ -64,7 +64,7 @@ import UniformTypeIdentifiers
     let holding = photos.appending(path: CleanupLocations.holdingName)
     #expect(move.completed == [selected])
     #expect(try storedPhotos(in: holding).count == 1)
-    #expect(try ExactDuplicateScanner().scan(roots: [photos, holding]).mediaCount == 1)
+    #expect(try await ExactDuplicateScanner().scan(roots: [photos, holding]).mediaCount == 1)
     let batch = try #require(try await service.history().first)
     #expect(try await service.undo(batchID: batch.id).completed == [selected])
     #expect(try exists(selected))
@@ -81,7 +81,7 @@ import UniformTypeIdentifiers
     let keeper = try fixture.write("share/Photos/keeper.png", bytes: Data([2, 3]))
     let selected = try fixture.write("share/Photos/selected.png", bytes: Data([2, 3]))
     try fixture.write("share/Network Trash/previously-removed.png", bytes: Data([2, 3]))
-    let report = try ExactDuplicateScanner().scan(roots: [share], excludingRecycleFolder: recycle)
+    let report = try await ExactDuplicateScanner().scan(roots: [share], excludingRecycleFolder: recycle)
     let service = CleanupService(
         journalDirectory: fixture.root.appending(path: "journal", directoryHint: .isDirectory),
         volumeAt: { url in
@@ -122,7 +122,7 @@ import UniformTypeIdentifiers
     let changed = try fixture.write("share/Photos/c.heic", bytes: Data([1, 2]))
     let paired = try fixture.write("share/Photos/d.heic", bytes: Data([1, 2]))
     try fixture.write("share/Photos/D.MOV", bytes: Data([5]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     try Data([3, 4]).write(to: changed, options: [.atomic])
     let service = networkService(fixture, share: share)
 
@@ -144,7 +144,7 @@ import UniformTypeIdentifiers
     let photos = try fixture.directory("share/Photos")
     let keeper = try fixture.write("share/Photos/a.jpeg", bytes: Data([8, 9]))
     let selected = try fixture.write("share/Photos/b.jpeg", bytes: Data([8, 9]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     try FileManager.default.removeItem(at: keeper)
     let service = networkService(fixture, share: photos.deletingLastPathComponent())
 
@@ -213,7 +213,7 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     let companion = try fixture.write("share/Media/live.MOV", bytes: Data([3, 9, 7]))
     try fixture.write("share/Media/LIVE.HEIC", bytes: Data([6]))
     try fixture.write("share/Media/audio.mp3", bytes: Data([3, 9, 7]))
-    let report = try ExactDuplicateScanner().scan(roots: [root])
+    let report = try await ExactDuplicateScanner().scan(roots: [root])
     let group = try #require(report.groups.first)
     #expect(report.mediaCount == 4)
     #expect(report.groups.count == 1)
@@ -240,8 +240,8 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     let copy = photos.appending(path: "smaller.jpg")
     try writePhoto(keeper, width: 400, height: 300, variant: 0, type: .png)
     try writePhoto(copy, width: 240, height: 180, variant: 0, type: .jpeg)
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
-    var index = try PhotoSimilarityIndex(report: report)
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
+    var index = try await PhotoSimilarityIndex(report: report)
     let service = networkService(fixture, share: photos.deletingLastPathComponent())
     let groups = try index.results(from: report, threshold: 90).groups
     let moved = try await service.moveMarked([copy], in: groups, nasDestination: .holdingFolder)
@@ -263,7 +263,7 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     let photos = try fixture.directory("share/Photos")
     let original = try fixture.write("share/Photos/a.jpg", bytes: Data([1]))
     try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     let service = networkService(fixture, share: photos.deletingLastPathComponent())
     _ = try await service.moveMarked([original], in: report.groups, nasDestination: .holdingFolder)
     let journal = try fixture.directory("journal")
@@ -297,12 +297,12 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
     let service = networkService(fixture, share: photos.deletingLastPathComponent())
     let scanner = ExactDuplicateScanner()
-    let first = try scanner.scan(roots: [photos])
+    let first = try await scanner.scan(roots: [photos])
     _ = try await service.moveMarked([original], in: first.groups, nasDestination: .holdingFolder)
     let previous = try #require(try await service.history().first)
     try fixture.write("share/Photos/a.jpg", bytes: Data([2]))
     let onlyCopy = try fixture.write("share/Photos/c.jpg", bytes: Data([2]))
-    let second = try scanner.scan(roots: [photos])
+    let second = try await scanner.scan(roots: [photos])
     _ = try await service.moveMarked([original], in: second.groups, nasDestination: .holdingFolder)
     let undo = try await service.undo(batchID: previous.id)
     #expect(try Data(contentsOf: original) == Data([1]))
@@ -321,7 +321,7 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     let share = photos.deletingLastPathComponent()
     let keeper = try fixture.write("share/Photos/a.jpg", bytes: Data([3]))
     let selected = try fixture.write("share/Photos/b.jpg", bytes: Data([3]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     let service = CleanupService(
         journalDirectory: fixture.root.appending(path: "journal", directoryHint: .isDirectory),
         volumeAt: { folder in
@@ -344,7 +344,7 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     let photos = try fixture.directory("share/Photos")
     let a = try fixture.write("share/Photos/a.jpg", bytes: Data([1]))
     let b = try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     let service = networkService(fixture, share: photos.deletingLastPathComponent())
     let result = try await service.moveMarked([a, b], in: report.groups, nasDestination: .holdingFolder)
     #expect(result.completed.isEmpty)
@@ -361,7 +361,7 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     let share = photos.deletingLastPathComponent()
     let original = try fixture.write("share/Photos/a.jpg", bytes: Data([1]))
     try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     let service = networkService(fixture, share: share)
     let move = try await service.moveMarked([original], in: report.groups, nasDestination: .holdingFolder)
     let other = CleanupService(
@@ -386,7 +386,7 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     let b = try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
     let c = try fixture.write("share/Photos/c.jpg", bytes: Data([1]))
     try fixture.write("share/Photos/d.jpg", bytes: Data([1]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     let service = networkService(fixture, share: share)
     let move = try await service.moveMarked([a,b,c], in: report.groups, nasDestination: .holdingFolder)
     let files = try storedPhotos(in: photos.appending(path: CleanupLocations.holdingName))
@@ -410,7 +410,7 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     let other = try fixture.directory("elsewhere")
     let selected = try fixture.write("share/Photos/a.png", bytes: Data([1]))
     try fixture.write("share/Photos/b.png", bytes: Data([1]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     try FileManager.default.createSymbolicLink(
         at: photos.appending(path: CleanupLocations.holdingName), withDestinationURL: other
     )
@@ -427,7 +427,7 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     let photos = try fixture.directory("photos")
     let chosen = try fixture.write("photos/a.mov", bytes: Data([1]))
     try fixture.write("photos/b.mov", bytes: Data([1]))
-    let report = try ExactDuplicateScanner().scan(roots: [photos])
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
     let service = CleanupService(
         journalDirectory: fixture.root.appending(path: "journal", directoryHint: .isDirectory),
         volumeAt: MountedVolume.read,

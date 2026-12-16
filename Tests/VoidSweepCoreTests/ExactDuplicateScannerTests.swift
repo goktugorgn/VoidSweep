@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VoidSweepCore
 
-@Test func groupsMatchingBytesAcrossRootsAndIgnoresSameSizeDifferences() throws {
+@Test func groupsMatchingBytesAcrossRootsAndIgnoresSameSizeDifferences() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let nested = try fixture.directory("local/travel")
@@ -18,7 +18,7 @@ import Testing
     )
     try fixture.write("local/travel/.hidden.arw", bytes: block + [1])
 
-    let report = try ExactDuplicateScanner().scan(
+    let report = try await ExactDuplicateScanner().scan(
         roots: [nested.deletingLastPathComponent(), nested, network]
     )
 
@@ -29,7 +29,7 @@ import Testing
     #expect(Set(group.files.map(\.url)) == Set([original, copy]))
 }
 
-@Test func reportsMissingFoldersWhileReturningMatchesFromAvailableFolders() throws {
+@Test func reportsMissingFoldersWhileReturningMatchesFromAvailableFolders() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let root = try fixture.directory("available")
@@ -37,7 +37,7 @@ import Testing
     try fixture.write("available/b.heic", bytes: Data([1, 2, 3]))
     let missing = fixture.root.appending(path: "missing")
 
-    let report = try ExactDuplicateScanner().scan(roots: [missing, root])
+    let report = try await ExactDuplicateScanner().scan(roots: [missing, root])
 
     #expect(report.groups.count == 1)
     #expect(report.issueCount == 1)
@@ -52,7 +52,7 @@ import Testing
     try fixture.write("photos/b.jpg", bytes: Data([1]))
 
     let scan = Task.detached {
-        try ExactDuplicateScanner().scan(roots: [root]) { progress in
+        try await ExactDuplicateScanner().scan(roots: [root]) { progress in
             if progress.phase == .comparing {
                 withUnsafeCurrentTask { $0?.cancel() }
             }
@@ -61,7 +61,7 @@ import Testing
     await #expect(throws: CancellationError.self) { try await scan.value }
 }
 
-@Test func bulkMarkingPreservesAnUnmarkedCopyAndAllowsChangingTheKeeper() throws {
+@Test func bulkMarkingPreservesAnUnmarkedCopyAndAllowsChangingTheKeeper() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let root = try fixture.directory("photos")
@@ -69,7 +69,7 @@ import Testing
     let second = try fixture.write("photos/b.png", bytes: Data([1]))
     let third = try fixture.write("photos/c.png", bytes: Data([1]))
 
-    let report = try ExactDuplicateScanner().scan(roots: [root])
+    let report = try await ExactDuplicateScanner().scan(roots: [root])
     var review = ReviewMarks(groups: report.groups)
     #expect(review.mark([first, second, third]) == 1)
     #expect(review.marked == Set([second, third]))
@@ -107,7 +107,7 @@ struct ScanFixture {
     }
 }
 
-@Test func scanSkipsHiddenEmptyPackageAndTrashContentsAndReportsFinalProgress() throws {
+@Test func scanSkipsHiddenEmptyPackageAndTrashContentsAndReportsFinalProgress() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     for name in [".hidden", "#Recycle", "Test.app", ".Trashes", ".VoidSweep-Quarantine", ".VoidSweep-Recycle"] {
@@ -119,7 +119,7 @@ struct ScanFixture {
     try fixture.write("a.png", bytes: Data([1]))
     try fixture.write("b.PNG", bytes: Data([1]))
     var updates: [ScanProgress] = []
-    let report = try ExactDuplicateScanner().scan(roots: [fixture.root]) { updates.append($0) }
+    let report = try await ExactDuplicateScanner().scan(roots: [fixture.root]) { updates.append($0) }
     #expect(report.mediaCount == 3)
     #expect(report.groups.count == 1)
     #expect(updates.first?.phase == .discovering)
@@ -130,30 +130,30 @@ struct ScanFixture {
     #expect(last.comparedCount == 2)
 }
 
-@Test func errorsAreCountedBeyondTheDetailLimitAndDoNotMaskOtherResults() throws {
+@Test func errorsAreCountedBeyondTheDetailLimitAndDoNotMaskOtherResults() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let missing = (0..<260).map { fixture.root.appending(path: "missing-\($0)", directoryHint: .isDirectory) }
     let file = try fixture.write("x.jpg", bytes: Data([1]))
     try fixture.write("y.jpg", bytes: Data([1]))
-    let report = try ExactDuplicateScanner().scan(roots: missing + [file, fixture.root])
+    let report = try await ExactDuplicateScanner().scan(roots: missing + [file, fixture.root])
     #expect(report.issueCount == 261)
     #expect(report.issues.count == 250)
     #expect(report.groups.count == 1)
-    let index = try PhotoSimilarityIndex(report: report)
+    let index = try await PhotoSimilarityIndex(report: report)
     let visual = try index.results(from: report, threshold: 90)
     #expect(visual.issueCount == 262)
     #expect(visual.issues.count == 250)
     #expect(visual.groups.first?.match == .exact)
 }
 
-@Test func symlinkSubstitutedAfterDiscoveryIsRejectedDuringHashing() throws {
+@Test func symlinkSubstitutedAfterDiscoveryIsRejectedDuringHashing() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let original = try fixture.write("a.png", bytes: Data([1]))
     let swapped = try fixture.write("b.png", bytes: Data([1]))
     try fixture.write("c.png", bytes: Data([1]))
-    let report = try ExactDuplicateScanner().scan(roots: [fixture.root]) { progress in
+    let report = try await ExactDuplicateScanner().scan(roots: [fixture.root]) { progress in
         guard progress.phase == .comparing, progress.comparedCount == 0 else { return }
         do {
             try FileManager.default.removeItem(at: swapped)

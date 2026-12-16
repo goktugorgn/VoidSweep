@@ -10,67 +10,50 @@ public struct PhotoSimilarityIndex: Sendable {
     private var issues: [ScanIssue] = []
     private var issueCount = 0
 
+    public private(set) var reusedVisuals = 0
+    private var cacheUnavailable = false
+
     public init(
         report: ScanReport, excluding removed: Set<URL> = [],
         onProgress: (Progress) -> Void = { _ in }
-    ) throws {
+    ) async throws {
         let exactPaths = Set(report.groups.flatMap { $0.files.map(\.id) })
-        let exactPhotoGroups = report.groups.filter { $0.files.allSatisfy { $0.kind == .photo } }
-        let singlePhotos = report.photos.filter { !exactPaths.contains($0.url) && !removed.contains($0.url) }
-        let total = exactPhotoGroups.count + singlePhotos.count
+        var jobs = report.groups.compactMap { group -> VisualJob? in
+            guard let first = group.files.first,
+                  group.files.allSatisfy({ $0.kind == first.kind }),
+                  group.files.contains(where: { !removed.contains($0.id) }) else { return nil }
+            return .group(group)
+        }
+        for candidate in report.candidates where !exactPaths.contains(candidate.url) && !removed.contains(candidate.url) {
+            jobs.append(.single(candidate))
+        }
+        let total = jobs.count
         var completed = 0
         onProgress(Progress(completed: completed, total: total))
-        let clock = ContinuousClock()
-        var lastProgress = clock.now
-
-        func advance() {
+        var lastProgress = ContinuousClock.now
+        let cache = report.cache
+        try await adaptiveReads(jobs) { job in
+            try await job.prepare(excluding: removed, cache: cache)
+        } consume: { job, result in
+            switch result {
+            case .success(let prepared):
+                variants.append(prepared.variant)
+                if prepared.reused { reusedVisuals += 1 }
+            case .failure(let error):
+                if let issue = error as? VisualIssue {
+                    record(issue.issue)
+                } else {
+                    record(ScanIssue(url: job.url, message: error.localizedDescription))
+                }
+            }
             completed += 1
-            let now = clock.now
-            if completed == total || lastProgress.duration(to: now) >= .milliseconds(150) {
+            let now = ContinuousClock.now
+            if completed == 1 || completed == total || lastProgress.duration(to: now) >= .milliseconds(150) {
                 onProgress(Progress(completed: completed, total: total))
                 lastProgress = now
             }
         }
-
-        for group in exactPhotoGroups {
-            try Task.checkCancellation()
-            defer { advance() }
-            var lastIssue: ScanIssue?
-            for file in group.files where !removed.contains(file.id) {
-                do {
-                    let fingerprint = try autoreleasepool { try PhotoFingerprint.read(file) }
-                    variants.append(Variant(id: group.id, files: group.files, fingerprint: fingerprint))
-                    lastIssue = nil
-                    break
-                } catch is CancellationError {
-                    throw CancellationError()
-                } catch {
-                    lastIssue = ScanIssue(url: file.url, message: error.localizedDescription)
-                }
-            }
-            if let lastIssue { record(lastIssue) }
-        }
-
-        for candidate in singlePhotos {
-            try Task.checkCancellation()
-            defer { advance() }
-            do {
-                let snapshot = try FileSnapshot(url: candidate.url)
-                guard snapshot.byteCount == candidate.byteCount else {
-                    record(ScanIssue(url: candidate.url, message: "Fotoğrafın boyutu taramadan sonra değişti."))
-                    continue
-                }
-                let file = MediaFile(url: candidate.url, scanRoot: candidate.root, kind: .photo, snapshot: snapshot)
-                let fingerprint = try autoreleasepool { try PhotoFingerprint.read(file) }
-                variants.append(Variant(id: file.id.absoluteString, files: [file], fingerprint: fingerprint))
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                record(ScanIssue(url: candidate.url, message: error.localizedDescription))
-            }
-        }
-
-        try Task.checkCancellation()
+        cacheUnavailable = await cache?.failed ?? false
     }
 
     public mutating func refreshRestoredFiles(from cleanup: CleanupResult) {
@@ -135,11 +118,16 @@ public struct PhotoSimilarityIndex: Sendable {
             }
             similar.append(DuplicateGroup(
                 id: "similar:" + cluster.anchor.id, files: files,
-                match: .similar(minimumScore: cluster.minimumScore)
+                match: cluster.anchor.fingerprint.isMotion
+                    ? .motion(minimumScore: cluster.minimumScore)
+                    : .similar(minimumScore: cluster.minimumScore)
             ))
         }
         let exactOnly = exact.groups.filter { !includedInSimilar.contains($0.id) }
-        return exact.replacingGroups(similar + exactOnly, addingIssues: issues, issueCount: issueCount)
+        var result = exact.replacingGroups(similar + exactOnly, addingIssues: issues, issueCount: issueCount)
+        result.reusedVisuals = reusedVisuals
+        result.cacheUnavailable = result.cacheUnavailable || cacheUnavailable
+        return result
     }
 
     private mutating func record(_ issue: ScanIssue) {
@@ -148,12 +136,64 @@ public struct PhotoSimilarityIndex: Sendable {
     }
 }
 
+private struct VisualIssue: Error {
+    let issue: ScanIssue
+}
+
+private enum VisualJob: Sendable {
+    case group(DuplicateGroup)
+    case single(ScanCandidate)
+
+    var url: URL {
+        switch self {
+        case .group(let group): group.files[0].url
+        case .single(let candidate): candidate.url
+        }
+    }
+
+    func prepare(excluding removed: Set<URL>, cache: ScanCache?) async throws -> (variant: Variant, reused: Bool) {
+        let files: [MediaFile]
+        let id: String
+        switch self {
+        case .group(let group):
+            files = group.files
+            id = group.id
+        case .single(let candidate):
+            let snapshot = try FileSnapshot(url: candidate.url)
+            guard snapshot.byteCount == candidate.byteCount else { throw FingerprintError.changed }
+            files = [MediaFile(url: candidate.url, scanRoot: candidate.root, kind: candidate.kind, snapshot: snapshot)]
+            id = candidate.url.absoluteString
+        }
+
+        var failure = ScanIssue(url: url, message: FingerprintError.unreadable.localizedDescription)
+        for file in files where !removed.contains(file.id) {
+            do {
+                try Task.checkCancellation()
+                let key = await cache?.key(for: file, purpose: "visual-v1")
+                if let cache, let key,
+                   let fingerprint = await cache.read(MediaFingerprint.self, key: key), fingerprint.isValid {
+                    guard try FileSnapshot(url: file.url) == file.snapshot else { throw FingerprintError.changed }
+                    return (Variant(id: id, files: files, fingerprint: fingerprint), true)
+                }
+                let fingerprint = try await MediaFingerprint.read(file)
+                if let cache, let key { await cache.store(fingerprint, key: key) }
+                return (Variant(id: id, files: files, fingerprint: fingerprint), false)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                failure = ScanIssue(url: file.url, message: error.localizedDescription)
+            }
+        }
+        throw VisualIssue(issue: failure)
+    }
+}
+
 private struct Variant: Sendable {
     let id: String
     var files: [MediaFile]
-    let fingerprint: PhotoFingerprint
+    let fingerprint: MediaFingerprint
 
-    init(id: String, files: [MediaFile], fingerprint: PhotoFingerprint) {
+    init(id: String, files: [MediaFile], fingerprint: MediaFingerprint) {
         self.id = id
         self.files = files.map { file in
             var file = file
@@ -168,7 +208,7 @@ private struct AvailableVariant {
     let id: String
     let files: [MediaFile]
     let best: MediaFile
-    let fingerprint: PhotoFingerprint
+    let fingerprint: MediaFingerprint
 }
 
 private struct Cluster {

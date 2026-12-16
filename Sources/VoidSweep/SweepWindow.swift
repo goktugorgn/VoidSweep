@@ -4,7 +4,9 @@ import SwiftUI
 import VoidSweepCore
 
 struct SweepWindow: View {
-    @ViewState private var model = SweepModel()
+    @ViewState private var model = SweepModel(
+        cacheDirectory: URL.applicationSupportDirectory.appending(path: "VoidSweep/Index", directoryHint: .isDirectory)
+    )
     @ViewState private var quickLookURL: URL?
     @ViewState private var showsIssues = false
     @ViewState private var showsCleanup = false
@@ -120,6 +122,18 @@ struct SweepWindow: View {
                     .disabled(model.isBusy)
                     .padding(.vertical, 4)
             }
+            if !model.previousSources.isEmpty {
+                Section("Son tarama") {
+                    if model.sources.isEmpty {
+                        Button("Klasörleri Geri Getir", systemImage: "arrow.clockwise", action: model.restoreSources)
+                            .help(model.previousSources.map { $0.path(percentEncoded: false) }.joined(separator: "\n"))
+                    }
+                    Button("Klasörleri Unut", action: model.forgetSources)
+                        .help("Son klasör listesini ve eşiği unutur. Yerel analiz indeksi korunur.")
+                }
+                .disabled(model.isBusy)
+                .buttonStyle(.borderless)
+            }
         }
         .listStyle(.sidebar)
     }
@@ -135,7 +149,7 @@ struct SweepWindow: View {
     private var similarityControls: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Fotoğraf Benzerliği")
+                Text("Medya Benzerliği")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Text(percentage(model.similarityThreshold))
@@ -148,7 +162,7 @@ struct SweepWindow: View {
                     set: { model.setSimilarityThreshold(Int($0)) }
                 ), in: 10...100, step: 1)
                 .labelsHidden()
-                .accessibilityLabel("Fotoğraf Benzerliği")
+                .accessibilityLabel("Medya Benzerliği")
                 .accessibilityValue(percentage(model.similarityThreshold))
                 .disabled(!model.canAdjustSimilarity)
                 Text(percentage(100))
@@ -156,7 +170,7 @@ struct SweepWindow: View {
             .font(.caption.monospacedDigit())
             Text(model.similarityThreshold == 100
                  ? "Yalnızca birebir eşleşmeler"
-                 : "Birebir kopyalar ve eşiği geçen benzer fotoğraflar")
+                 : "Fotoğraflar, hareketli GIF’ler ve videolar görsel olarak karşılaştırılır.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -173,7 +187,7 @@ struct SweepWindow: View {
             VStack(alignment: .leading, spacing: 10) {
                 if let progress = model.similarityProgress, progress.total > 0 {
                     ProgressView(value: Double(progress.completed), total: Double(progress.total)) {
-                        Text("Fotoğrafların görsel izleri hazırlanıyor")
+                        Text("Görsel izler hazırlanıyor")
                     } currentValueLabel: {
                         Text("\(progress.completed.formatted()) / \(progress.total.formatted())")
                     }
@@ -299,6 +313,7 @@ struct SweepWindow: View {
         let count = group.files.count.formatted()
         switch group.match {
         case .exact: return "Birebir · \(count) dosya · \(formattedBytes(group.byteCount)) / dosya"
+        case .motion(let score): return "Benzer GIF / video · \(count) dosya · En az \(percentage(score))"
         case .similar(let score): return "Benzer fotoğraflar · \(count) dosya · Referansa en az \(percentage(score))"
         }
     }
@@ -367,10 +382,17 @@ struct SweepWindow: View {
                     .buttonStyle(.borderless)
                 }
             }
+            if report.cacheUnavailable {
+                Text("Yerel indeks kullanılamıyor. Tarama kayıtlı analizler olmadan sürdürüldü.")
+                    .font(.caption).foregroundStyle(.orange)
+            } else if report.reusedDigests + report.reusedVisuals > 0 {
+                Text("İndeksten alınan \(report.reusedDigests.formatted()) dosya özeti ve \(report.reusedVisuals.formatted()) görsel iz")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if !report.groups.isEmpty {
                 HStack(spacing: 10) {
                     Button("Otomatik İşaretle", systemImage: "wand.and.stars", action: model.markAutomatically)
-                        .help("Benzer grupta kaliteyi, birebir grupta değiştirilme tarihini önceliklendirir")
+                        .help("Benzer fotoğraflarda kaliteyi, birebir gruplarda tarihi önceliklendirir. Benzer GIF ve videoları atlar.")
                         .disabled(model.isBusy)
                     if model.canUndoAutomaticMarks {
                         Button("İşaretlemeyi Geri Al", action: model.undoAutomaticMarks)
@@ -449,11 +471,11 @@ struct SweepWindow: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             let similarCount = model.report?.groups.reduce(0) { count, group in
-                guard case .similar = group.match else { return count }
+                guard group.match != .exact else { return count }
                 return count + group.files.filter { model.review.marked.contains($0.id) }.count
             } ?? 0
             if similarCount > 0 {
-                Text("\(similarCount.formatted()) dosya benzer fotoğraf gruplarından işaretlendi. Farklı kareler de eşleşebilir. Korunacak fotoğrafları kontrol edin.")
+                Text("\(similarCount.formatted()) dosya benzer gruplardan işaretlendi. GIF ve videolarda yalnızca beş kare karşılaştırılır. Ses ve diğer sahneler farklı olabilir. Korunacak dosyaları kontrol edin.")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }

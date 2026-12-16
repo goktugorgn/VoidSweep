@@ -149,3 +149,37 @@ private func waitForIdle(_ model: SweepModel) async throws {
     #expect(model.history.isEmpty)
     #expect(try Data(contentsOf: path) == Data([2]))
 }
+
+@MainActor
+@Test func restoringPreviousSourcesRequiresExplicitScanAndNeverRestoresMarks() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let cache = fixture.root.appending(path: "index")
+    let root = try fixture.directory("photos")
+    try fixture.write("photos/a.jpg", bytes: Data([1]))
+    try fixture.write("photos/b.jpg", bytes: Data([1]))
+    let first = SweepModel(defaults: defaults, cacheDirectory: cache)
+    first.addSources([root])
+    first.setSimilarityThreshold(100)
+    first.startScan()
+    try await waitForIdle(first)
+    first.markAutomatically()
+    #expect(first.review.marked.count == 1)
+
+    let second = SweepModel(defaults: defaults, cacheDirectory: cache)
+    #expect(second.sources.isEmpty)
+    second.restoreSources()
+    #expect(second.sources == [root])
+    #expect(second.similarityThreshold == 100)
+    #expect(!second.isBusy)
+    #expect(second.report == nil)
+    second.startScan()
+    try await waitForIdle(second)
+    #expect(second.report?.reusedDigests == 2)
+    #expect(second.review.marked.isEmpty)
+    second.forgetSources()
+    #expect(SweepModel(defaults: defaults, cacheDirectory: cache).previousSources.isEmpty)
+}
