@@ -1,0 +1,21 @@
+# Karar kaydı
+
+[Dashboard](Dashboard.md)
+
+## 2026-12-16 · İlk sürümde birebir eşleşme
+
+Kullanıcı ilk sürümün birebir fotoğraf kopyalarıyla sınırlı olmasını seçti. Dosya boyutu eşleşmesi, parça parça SHA-256 ve okuma sırasında değişiklik tespiti uygulanıyor. Dosya adı eşleşme ölçütü olarak kullanılmıyor. Görsel benzerlik sırasında Vision feature print ve gerekiyorsa bir Core ML modeli, gerçek örneklerle kıyaslanacak. Neural Engine’in katkısı ancak o ölçümden sonra belirlenebilir.
+
+## 2026-12-16 · macOS’a bağlı ağ klasörleri
+
+Finder veya macOS ile bağlanan SMB ve NFS paylaşımları, standart klasör seçicisi üzerinden tarama kökü olur. Bu uygulama kararı kimlik doğrulama ve mount yönetimini macOS’a bırakır. Paylaşım izinleri, bağlantı kesintisi ve gerçek ağ performansı ayrı deneme gerektirir.
+
+## 2026-12-16 · Yerel arayüz ve inceleme önce
+
+Kullanıcı estetik ve yerleşim kararlarını devretti. SwiftUI’de üç bölmeli pencere seçildi. Sonuç listesinin yerel seçimi, kaldırma işaretlerinden ayrı tutuluyor. Quick Look ve Finder işlemleri macOS üzerinden çalışıyor. İlk kabul edilen dönüm noktası tarama ve inceleme. Dosya taşıma, geri alma ve eşlikçi dosya davranışı açık ürün kararı.
+
+## 2026-12-16 · Swift Package Manager ve Obsidian
+
+Boş projede SwiftPM seçildi. Başlangıç makinesinde Swift 6.4.2 ile macOS 27.2 SDK’sı Command Line Tools üzerinden erişilebilir durumdaydı. Swift kaynakları tek yerde kalır. Paket yapısı Xcode’a açılabilir ve yerel paketleme betiği Finder için ad hoc imzalı bir uygulama oluşturur. Dağıtım kimliği ve noter onayı, dağıtım kararı verildiğinde ele alınır.
+
+`obsidian/` insan ve ajan için ortak proje hafızasıdır. Markdown bağlantıları Git web arayüzü, sıradan editörler ve Obsidian ile uyumludur. Ajan giriş noktası kök `AGENTS.md` dosyasıdır. Kişisel Obsidian pencere yerleşimi Git dışında tutulur.

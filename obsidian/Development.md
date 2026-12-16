@@ -1,0 +1,47 @@
+# Geliştirme ve doğrulama
+
+[Dashboard](Dashboard.md)
+
+## Normal çalışma
+
+```sh
+swift --version
+xcrun --sdk macosx --show-sdk-version
+swift build
+swift test --disable-xctest
+./scripts/build-app.sh
+open .build/VoidSweep.app
+```
+
+Giriş ortamı macOS 27.2.1, Apple Swift 6.4.2 ve macOS 27.2 SDK. Tam Xcode yoksa Command Line Tools yeterli. Xcode varsa `Package.swift` üzerinden paketi aç. Xcode kurulumunun varlığını ve etkin geliştirici yolunu ayrı ayrı kontrol etmek için `xcode-select -p` ve `xcodebuild -version` kullanılabilir.
+
+Finder’dan açılacak uygulama `.build/VoidSweep.app` altında oluşur. Ad hoc imza yerel çalıştırma içindir. `.build/` ve kullanıcıya ait editör durumu Git’e eklenmez.
+
+## Yönetilen çalışma alanı
+
+Ev dizinindeki derleyici önbellekleri yazmaya kapalıysa önbelleği depo içine yönlendir. İç süreç sandbox’ı bu ortamda kullanılamıyorsa bu bağımlılıksız paket için `--disable-sandbox` parametresi eklenebilir.
+
+```sh
+mkdir -p .build/clang-cache
+export CLANG_MODULE_CACHE_PATH="$PWD/.build/clang-cache"
+export SWIFTPM_MODULECACHE_OVERRIDE="$CLANG_MODULE_CACHE_PATH"
+
+swift test --disable-xctest --disable-sandbox --cache-path .build/swiftpm-cache \
+  --config-path .build/swiftpm-config --security-path .build/swiftpm-security
+
+./scripts/build-app.sh --disable-sandbox --cache-path .build/swiftpm-cache \
+  --config-path .build/swiftpm-config --security-path .build/swiftpm-security
+```
+
+## Yerel arayüz denemesi
+
+- Geçici bir kökte gerçek bir PNG/JPEG, onun yeniden adlandırılmış kopyaları ve farklı boyutta bir fotoğraf kullan. Kopyalardan birini alt klasöre koy.
+- Seçiciden kökü ekle. Tara ve yalnızca beklenen dosyaların tek grupta belirdiğini gör. Sağ paneli ve `Space` ile Quick Look’u dene.
+- En az üç kopyalı bir grupta tek tıklama, `Shift` ile aralık, `⌘` ile ayrı seçim ve işaretlemeyi dene. Tam grubu seçip işaretlediğinde bir dosyanın işaretsiz kalmasını kontrol et.
+- Klasör çıkarıldığında ve yeniden tarama başladığında önceki seçimlerin temizlendiğini doğrula. Sorunlu kaynak testinde diğer kaynakların sonuçlarını ve sorun ayrıntılarını kontrol et.
+
+## SMB/NFS denemesi
+
+- Mac’e bağlı, değiştirmeye yetkin olduğun bir deneme paylaşımında küçük bir klasör seç. Beklenen kopyaları yereldeki sonuçla karşılaştır.
+- Yalnız ağ kökünü, ardından yerel ve ağ köklerini birlikte tara. Okuma izni eksik bir alt klasör ve bağlantı kesintisi için görünür sorun kaydı ile iptali dene.
+- Yaklaşık 150 GB gerçek arşivle ilk ölçümde protokolü, ağ bağlantısını, dosya sayısını, aday sayısını, keşif ve karşılaştırma sürelerini ve gözlenen bellek kullanımını kaydet. Sonraki iyileştirmeleri bu ölçüme dayandır.

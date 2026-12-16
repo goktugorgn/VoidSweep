@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Keep the vault and shared settings in Git. Leave per-user workspace state local.
+obsidian/.obsidian/workspace*.json
+obsidian/.obsidian/cache/
+obsidian/.trash/
