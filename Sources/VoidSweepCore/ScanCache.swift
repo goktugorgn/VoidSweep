@@ -6,6 +6,7 @@ import SQLite3
 /// A disposable local index. No filenames, thumbnails, review marks or undo data.
 actor ScanCache {
     private let db: OpaquePointer
+    private let lookup: OpaquePointer
     private var volumes: [dev_t: String] = [:]
     private(set) var failed = false
 
@@ -37,10 +38,20 @@ actor ScanCache {
             sqlite3_close(handle)
             return nil
         }
+        let sql = "SELECT value FROM analysis WHERE slot=? AND stamp=? AND length(value) BETWEEN 33 AND 65536"
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
+            sqlite3_close(handle)
+            return nil
+        }
         db = handle
+        lookup = statement
     }
 
-    isolated deinit { sqlite3_close(db) }
+    isolated deinit {
+        sqlite3_finalize(lookup)
+        sqlite3_close(db)
+    }
 
     struct Key: Sendable {
         let slot: String
@@ -71,33 +82,40 @@ actor ScanCache {
         Data(SHA256.hash(data: data)).base64EncodedString()
     }
 
-    private func checksum(_ key: Key, _ payload: Data) -> Data {
+    private static func checksum(_ key: Key, _ payload: Data) -> Data {
         Data(SHA256.hash(data: Data((key.slot + key.stamp).utf8) + payload))
     }
 
-    func read<T: Decodable & Sendable>(_ type: T.Type, key: Key) -> T? {
-        var statement: OpaquePointer?
-        let sql = "SELECT value FROM analysis WHERE slot=? AND stamp=? AND length(value) BETWEEN 33 AND 65536"
-        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+    // Copy the row before resetting the shared statement. Integrity checks
+    // and decoding can then run concurrently in the bounded read tasks.
+    private func row(for key: Key) -> Data? {
+        guard !failed else { return nil }
+        defer {
+            sqlite3_reset(lookup)
+            sqlite3_clear_bindings(lookup)
+        }
+        guard bind(key, to: lookup) else {
             failed = true
             return nil
         }
-        defer { sqlite3_finalize(statement) }
-        bind(key, to: statement)
-        let rc = sqlite3_step(statement)
-        guard rc == SQLITE_ROW, let bytes = sqlite3_column_blob(statement, 0) else {
+        let rc = sqlite3_step(lookup)
+        guard rc == SQLITE_ROW, let bytes = sqlite3_column_blob(lookup, 0) else {
             if rc != SQLITE_DONE { failed = true }
             return nil
         }
-        let data = Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, 0)))
+        return Data(bytes: bytes, count: Int(sqlite3_column_bytes(lookup, 0)))
+    }
+
+    nonisolated func read<T: Decodable & Sendable>(_ type: T.Type, key: Key) async -> T? {
+        guard let data = await row(for: key) else { return nil }
         let payload = Data(data.dropFirst(32))
-        guard data.prefix(32) == checksum(key, payload) else { return nil }
+        guard data.prefix(32) == Self.checksum(key, payload) else { return nil }
         return try? JSONDecoder().decode(type, from: payload)
     }
 
     func store<T: Encodable & Sendable>(_ value: T, key: Key) {
         guard let payload = try? JSONEncoder().encode(value) else { return }
-        let data = checksum(key, payload) + payload
+        let data = Self.checksum(key, payload) + payload
         var statement: OpaquePointer?
         let sql = "INSERT OR REPLACE INTO analysis(slot,stamp,value) VALUES (?,?,?)"
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
@@ -105,7 +123,10 @@ actor ScanCache {
             return
         }
         defer { sqlite3_finalize(statement) }
-        bind(key, to: statement)
+        guard bind(key, to: statement) else {
+            failed = true
+            return
+        }
         data.withUnsafeBytes { bytes in
             let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
             if sqlite3_bind_blob(statement, 3, bytes.baseAddress, Int32(bytes.count), transient) != SQLITE_OK
@@ -113,9 +134,9 @@ actor ScanCache {
         }
     }
 
-    private func bind(_ key: Key, to statement: OpaquePointer?) {
+    private func bind(_ key: Key, to statement: OpaquePointer?) -> Bool {
         let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-        sqlite3_bind_text(statement, 1, key.slot, -1, transient)
-        sqlite3_bind_text(statement, 2, key.stamp, -1, transient)
+        return sqlite3_bind_text(statement, 1, key.slot, -1, transient) == SQLITE_OK
+            && sqlite3_bind_text(statement, 2, key.stamp, -1, transient) == SQLITE_OK
     }
 }

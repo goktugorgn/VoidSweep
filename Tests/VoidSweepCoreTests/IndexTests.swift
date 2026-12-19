@@ -139,3 +139,41 @@ import Testing
     budget.adjust(rate: 0, failed: true)
     #expect(budget.width == 1)
 }
+
+@Test func cacheHitWindowsRampWithinLimitsAndDoNotPenalizeSubsequentMisses() {
+    for workload in [ReadBudget.Workload.digest, .visual] {
+        var budget = ReadBudget(limit: 6, workload: workload)
+        for expected in [2, 4, 6, 6] {
+            budget.adjust(rate: 1000, failed: false, allReused: true)
+            #expect(budget.width == expected)
+        }
+        budget.adjust(rate: 1, failed: false)
+        #expect(budget.width == 6)
+        budget.adjust(rate: 1, failed: true)
+        #expect(budget.width == 3)
+    }
+}
+
+@Test func sharedLookupSeparatesConcurrentHitsMissesAndReplacements() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let cache = try #require(ScanCache(directory: fixture.root))
+    let keys = (0..<128).map { ScanCache.Key(slot: "item-\($0)", stamp: "original") }
+    for (i, key) in keys.enumerated() { await cache.store(i, key: key) }
+    await withTaskGroup(of: Bool.self) { group in
+        for (i, key) in keys.enumerated() {
+            group.addTask {
+                let stale = ScanCache.Key(slot: key.slot, stamp: "stale")
+                let miss = await cache.read(Int.self, key: stale)
+                let hit = await cache.read(Int.self, key: key)
+                return miss == nil && hit == i
+            }
+        }
+        for await correct in group { #expect(correct) }
+    }
+    let updated = ScanCache.Key(slot: keys[0].slot, stamp: "new")
+    await cache.store(512, key: updated)
+    #expect(await cache.read(Int.self, key: keys[0]) == nil)
+    #expect(await cache.read(Int.self, key: updated) == 512)
+    #expect(await !cache.failed)
+}

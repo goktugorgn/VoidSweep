@@ -98,7 +98,7 @@ public struct ExactDuplicateScanner: Sendable {
             candidateCount: candidateCount, force: true
         )
 
-        try await adaptiveReads(jobs) { candidate in
+        try await adaptiveReads(jobs, isReused: { $0.reused }) { candidate in
             try await digest(candidate, cache: cache)
         } consume: { candidate, result in
             switch result {

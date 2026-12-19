@@ -25,7 +25,15 @@ struct ReadBudget {
         return max(1, min(memoryLimit, info.activeProcessorCount, powerLimit))
     }
 
-    mutating func adjust(rate: Double, failed: Bool) {
+    mutating func adjust(rate: Double, failed: Bool, allReused: Bool = false) {
+        // An entire window of hits is metadata validation, not media decoding.
+        // Do not use its high throughput as the baseline for the next miss.
+        if allReused && !failed {
+            width = min(limit, width * 2)
+            previousRate = nil
+            slowWindow = false
+            return
+        }
         let slower = rate < (previousRate ?? 0) * 0.8
         // A video seek can cost more than several stills. Confirm the drop
         // against the same baseline before reducing visual concurrency.
@@ -45,12 +53,13 @@ struct ReadBudget {
 
 func adaptiveReads<Input: Sendable, Output: Sendable>(
     _ jobs: [Input], workload: ReadBudget.Workload = .digest,
+    isReused: (Output) -> Bool,
     read: @escaping @Sendable (Input) async throws -> Output,
     consume: (Input, Result<Output, Error>) -> Void
 ) async throws {
     var budget = ReadBudget(limit: ReadBudget.systemLimit, workload: workload)
     try await withThrowingTaskGroup(of: (Int, Result<Output, Error>).self) { group in
-        var next = 0, running = 0, samples = 0
+        var next = 0, running = 0, samples = 0, reused = 0
         var started = ContinuousClock.now
         while running > 0 || next < jobs.count {
             try Task.checkCancellation()
@@ -69,6 +78,7 @@ func adaptiveReads<Input: Sendable, Output: Sendable>(
             running -= 1
             try Task.checkCancellation()
             consume(jobs[i], result)
+            if case .success(let value) = result, isReused(value) { reused += 1 }
             samples += 1
             let elapsed = started.duration(to: .now)
             let failed: Bool
@@ -76,8 +86,10 @@ func adaptiveReads<Input: Sendable, Output: Sendable>(
             let minimum = workload == .visual ? 2 * budget.width : 1
             if failed || samples >= 4 * budget.width || (samples >= minimum && elapsed >= .seconds(2)) {
                 let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-                budget.adjust(rate: Double(samples) / max(seconds, 0.000001), failed: failed)
+                budget.adjust(rate: Double(samples) / max(seconds, 0.000001),
+                              failed: failed, allReused: reused == samples)
                 samples = 0
+                reused = 0
                 started = .now
             }
         }

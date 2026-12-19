@@ -32,7 +32,7 @@ public struct PhotoSimilarityIndex: Sendable {
         onProgress(Progress(completed: completed, total: total))
         var lastProgress = ContinuousClock.now
         let cache = report.cache
-        try await adaptiveReads(jobs, workload: .visual) { job in
+        try await adaptiveReads(jobs, workload: .visual, isReused: { $0.reused }) { job in
             try await job.prepare(excluding: removed, cache: cache)
         } consume: { job, result in
             switch result {
