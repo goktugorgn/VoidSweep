@@ -33,17 +33,18 @@ Bir fotoğrafın orijinali Mac’te, mesajlaşma için küçültülmüş sürüm
 | **Benzer fotoğraf** | Sabit WebP dahil fotoğrafların yapısı ve renkleri. Aynı karenin farklı çözünürlük ve biçimdeki sürümleri de eşleşebilir. | Önce piksel sayısı en yüksek kopyayı. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme tarihi değerlendirilir. |
 | **Benzer hareketli medya** | Süre ve beş örnek kare. Hareketli WebP, GIF ve MP4 birbiriyle eşleşebilir. Ses ve diğer kareler farklı olabilir. | Bu grupları elle incelemeye bırakır. |
 
-**Medya Benzerliği** kaydırıcısı `%10–%100` aralığında çalışır ve `%90` ile açılır. `%100` yalnızca birebir grupları gösterir. Eşiği düşürdükçe birbirine daha az benzeyen fotoğraflar da sonuçlara girebilir. İlk görsel karşılaştırmadan sonra eşik değişince gruplar bellekteki izlerden yeniden kurulur ve önceki işaretler temizlenir.
+**Medya Benzerliği** kaydırıcısı `%10–%100` aralığında çalışır ve `%90` ile açılır. Sürüklerken yüzdeyi görebilirsin. Yeni eşik kaydırıcıyı bıraktığında uygulanır. `%100` yalnızca birebir grupları gösterir. Eşiği düşürdükçe birbirine daha az benzeyen fotoğraflar da sonuçlara girebilir. İlk görsel karşılaştırmadan sonra eşik değişince gruplar bellekteki izlerden yeniden kurulur ve önceki işaretler temizlenir.
 
 ### Kesintiden sonra devam
 
-Her taramada klasörler tekrar listelenir. VoidSweep tamamlanan SHA-256 özetlerini ve görsel izleri Mac’te saklar. Aynı dosya değişmediyse ilgili analizi yeniden kullanır. Uygulamayı yeniden açınca **Klasörleri Geri Getir** ile son kaynakları ve eşiği yükle. Ağ paylaşımını yeniden bağladıktan ve klasörleri kontrol ettikten sonra **Tara** ile devam et. Seçimler ve taşıma işaretleri geri yüklenmez. **Klasörleri Unut** son kaynak listesini ve eşiği siler, yerel indeksi korur.
+Her taramada klasörler tekrar listelenir. NFS dahil tüm kaynaklarda Synology’nin `@eaDir` klasörleri ve altındaki önizlemeler atlanır. VoidSweep tamamlanan SHA-256 özetlerini ve görsel izleri Mac’te saklar. Aynı dosya değişmediyse ilgili analizi yeniden kullanır. Uygulamayı yeniden açınca **Klasörleri Geri Getir** ile son kaynakları ve eşiği yükle. Ağ paylaşımını yeniden bağladıktan ve klasörleri kontrol ettikten sonra **Tara** ile devam et. Seçimler ve taşıma işaretleri geri yüklenmez. **Klasörleri Unut** son kaynak listesini ve eşiği siler, yerel indeksi korur.
 
 ## İnceleme ve toplu seçim
 
 1. **Klasör Ekle** ile bir veya birden çok kaynak seç, ardından **Tara**. Ayrı klasörlerdeki kopyalar aynı grupta buluşabilir.
 2. Bir satırı seçerek teknik bilgileri aç. Gömülü veriler varsa fotoğrafta çekim tarihi ve kamera, videoda süre, kare hızı ve kodek de görünür. <kbd>Space</kbd> Quick Look’u açar. <kbd>Shift</kbd> aralık seçer, <kbd>⌘</kbd> tek tek satır ekler.
 3. **Otomatik İşaretle** birebir ve benzer fotoğraf gruplarında birer kopya bırakır. Benzer hareketli medya gruplarını Quick Look ile inceleyip elle işaretle. Bir grubun kararını **Bu Kopyayı Koru** ile değiştirebilirsin. Dosya taşıma ancak **İşaretlileri Taşı** penceresinde **Taşı** dediğinde başlar.
+4. **Kalıcı Olarak Sil…** ile yalnızca işaretli dosyaları doğrudan silebilirsin. Onaydan sonra Mac ve NAS çöp kutuları atlanır. **Bu işlem geri alınamaz.** Benzer gruplarda farklı kareler ve sesler bulunabileceğinden silmeden önce korunacak dosyaları kontrol et.
 
 ## NAS ve geri alma
 

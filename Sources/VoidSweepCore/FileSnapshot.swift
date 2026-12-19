@@ -36,6 +36,22 @@ struct FileSnapshot: Codable, Equatable, Sendable {
         try self.init(information)
     }
 
+    // Anchor the final identity check and unlink to the same open directory.
+    // unlinkat with flags 0 cannot recursively remove a directory.
+    func deleteFile(at url: URL) throws {
+        let directory = url.deletingLastPathComponent().withUnsafeFileSystemRepresentation { path in
+            path.map { open($0, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC) } ?? -1
+        }
+        guard directory >= 0 else { throw posixError() }
+        defer { close(directory) }
+        try url.lastPathComponent.withCString { name in
+            var information = stat()
+            guard fstatat(directory, name, &information, AT_SYMLINK_NOFOLLOW) == 0 else { throw posixError() }
+            guard try FileSnapshot(information) == self else { throw CleanupError.stalePhoto }
+            guard unlinkat(directory, name, 0) == 0 else { throw posixError() }
+        }
+    }
+
     private init(_ information: stat) throws {
         guard information.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadUnknown) }
         device = information.st_dev

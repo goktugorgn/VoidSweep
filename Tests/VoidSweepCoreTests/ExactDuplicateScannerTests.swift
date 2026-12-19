@@ -190,3 +190,26 @@ struct ScanFixture {
     #expect(report.groups.first?.files.count == 2)
     #expect(report.groups.first?.files.contains { $0.id == swapped } == false)
 }
+
+@Test func skipsSynologyMetadataEvenWhenExplicitlySelectedOrCached() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let root = try fixture.directory("share")
+    let metadata = try fixture.directory("share/Album/@eaDir")
+    let nested = try fixture.directory("share/Album/@eaDir/photo.jpg")
+    _ = try fixture.directory("share/@EADIR")
+    _ = try fixture.directory("share/@eaDir-backup")
+    let a = try fixture.write("share/Album/photo.jpg", bytes: Data([7]))
+    let b = try fixture.write("share/@eaDir-backup/photo.jpg", bytes: Data([7]))
+    try fixture.write("share/Album/@eaDir/photo.jpg/SYNOPHOTO_THUMB_XL.jpg", bytes: Data([7]))
+    try fixture.write("share/@EADIR/preview.mov", bytes: Data([7]))
+    let scanner = ExactDuplicateScanner(cacheDirectory: try fixture.directory("cache"))
+    _ = try await scanner.scan(roots: [nested])
+    let report = try await scanner.scan(roots: [root, metadata, nested])
+    #expect(report.mediaCount == 2)
+    #expect(report.issueCount == 0)
+    #expect(Set(report.groups.flatMap(\.files).map(\.url)) == [a, b])
+    let excluded = try await scanner.scan(roots: [metadata, nested])
+    #expect(excluded.mediaCount == 0)
+    #expect(excluded.candidates.isEmpty)
+}

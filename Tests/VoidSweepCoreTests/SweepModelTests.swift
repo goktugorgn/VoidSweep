@@ -183,3 +183,73 @@ private func waitForIdle(_ model: SweepModel) async throws {
     second.forgetSources()
     #expect(SweepModel(defaults: defaults, cacheDirectory: cache).previousSources.isEmpty)
 }
+
+@MainActor
+@Test func draggingThresholdDoesNotRegroupClearMarksOrSaveUntilRelease() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("photos")
+    try fixture.write("photos/a.png", bytes: Data([1]))
+    let selected = try fixture.write("photos/b.png", bytes: Data([1]))
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let model = SweepModel(defaults: defaults, cacheDirectory: try fixture.directory("cache"))
+    model.addSources([photos])
+    model.setSimilarityThreshold(100)
+    model.startScan()
+    try await waitForIdle(model)
+    model.selection = [selected]
+    model.markSelection()
+    for value in [95, 40, 90, 100] {
+        model.previewThreshold(value)
+        #expect(model.displayedThreshold == value)
+        #expect(model.similarityThreshold == 100)
+        #expect(!model.isRefining)
+        #expect(model.review.marked == [selected])
+        #expect(defaults.integer(forKey: "lastScanThreshold") == 100)
+    }
+    model.finishThresholdEdit()
+    #expect(model.review.marked == [selected])
+    model.previewThreshold(90)
+    model.finishThresholdEdit()
+    #expect(model.similarityThreshold == 90)
+    #expect(model.isRefining)
+    #expect(model.review.marked.isEmpty)
+    #expect(defaults.integer(forKey: "lastScanThreshold") == 90)
+    try await waitForIdle(model)
+}
+
+@MainActor
+@Test func permanentDeleteUpdatesResultsWithoutCreatingAnUndoBatch() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("photos")
+    let keeper = try fixture.write("photos/a.jpg", bytes: Data([1]))
+    let selected = try fixture.write("photos/b.jpg", bytes: Data([1]))
+    let service = CleanupService(
+        journalDirectory: try fixture.directory("journal"), volumeAt: MountedVolume.read,
+        trash: { _ in Issue.record("Permanent delete must bypass Trash"); return nil }
+    )
+    let model = SweepModel(cleanup: service, defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
+    model.addSources([photos])
+    model.setSimilarityThreshold(100)
+    model.startScan()
+    try await waitForIdle(model)
+    model.selection = [selected]
+    model.deleteMarkedPermanently()
+    #expect(!model.isBusy)
+    model.markSelection()
+    model.deleteMarkedPermanently()
+    #expect(model.cleanupActivity == .deleting)
+    try await waitForIdle(model)
+    #expect(model.history.isEmpty)
+    #expect(model.cleanupIssues.isEmpty)
+    #expect(model.report?.groups.isEmpty == true)
+    #expect(model.review.marked.isEmpty)
+    #expect(try exists(keeper))
+    #expect(try !exists(selected))
+    model.setSimilarityThreshold(90)
+    try await waitForIdle(model)
+    #expect(model.report?.groups.isEmpty == true)
+}

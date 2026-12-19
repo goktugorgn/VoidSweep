@@ -61,6 +61,23 @@ public actor CleanupService {
         _ marked: Set<URL>, in groups: [DuplicateGroup], nasDestination: NASCleanupDestination,
         recycleFolder: URL? = nil
     ) throws -> CleanupResult {
+        try process(marked, in: groups, action: .move(nasDestination), recycleFolder: recycleFolder)
+    }
+
+    public func deleteMarkedPermanently(
+        _ marked: Set<URL>, in groups: [DuplicateGroup], recycleFolder: URL? = nil
+    ) throws -> CleanupResult {
+        try process(marked, in: groups, action: .deletePermanently, recycleFolder: recycleFolder)
+    }
+
+    private enum Action {
+        case move(NASCleanupDestination)
+        case deletePermanently
+    }
+
+    private func process(
+        _ marked: Set<URL>, in groups: [DuplicateGroup], action: Action, recycleFolder: URL?
+    ) throws -> CleanupResult {
         try journal.withLock {
             let batchID = UUID()
             let date = Date()
@@ -82,10 +99,21 @@ public actor CleanupService {
                         guard keepers.contains(where: isCurrent) else { throw CleanupError.keeperMissing }
                         guard isCurrent(photo) else { throw CleanupError.stalePhoto }
                         try verifyCompanions(of: photo, cache: &directoryNames)
-                        try move(
-                            photo, keepers: keepers, batchID: batchID, date: date, nasDestination: nasDestination,
-                            recycleFolder: recycleFolder, result: &result
-                        )
+                        switch action {
+                        case .move(let destination):
+                            try move(
+                                photo, keepers: keepers, batchID: batchID, date: date, nasDestination: destination,
+                                recycleFolder: recycleFolder, result: &result
+                            )
+                        case .deletePermanently:
+                            // A second path to the same inode may just be an alias.
+                            guard keepers.contains(where: {
+                                ($0.snapshot.device != photo.snapshot.device || $0.snapshot.inode != photo.snapshot.inode)
+                                    && isCurrent($0)
+                            }) else { throw CleanupError.keeperMissing }
+                            try photo.snapshot.deleteFile(at: photo.url)
+                            result.completed(photo.url)
+                        }
                     } catch {
                         result.record(photo.url, error)
                     }

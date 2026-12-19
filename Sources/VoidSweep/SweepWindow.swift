@@ -10,6 +10,7 @@ struct SweepWindow: View {
     @ViewState private var quickLookURL: URL?
     @ViewState private var showsIssues = false
     @ViewState private var showsCleanup = false
+    @ViewState private var showsPermanentDelete = false
     @ViewState private var showsHistory = false
     @ViewState private var showsCleanupIssues = false
     @AppStorage("nasCleanupDestination") private var nasDestination = NASCleanupDestination.shareRecycle
@@ -71,6 +72,15 @@ struct SweepWindow: View {
         }
         .sheet(isPresented: $showsCleanup) {
             cleanupConfirmation
+        }
+        .alert("İşaretli \(model.review.marked.count.formatted()) dosya kalıcı olarak silinsin mi?",
+               isPresented: $showsPermanentDelete) {
+            Button("Vazgeç", role: .cancel) {}
+            Button("Kalıcı Olarak Sil", role: .destructive) {
+                model.deleteMarkedPermanently()
+            }
+        } message: {
+            Text("Dosyalar Mac veya NAS çöp kutusuna taşınmadan silinecek. Bu işlem geri alınamaz. Benzer dosyalar farklı görüntüler veya sesler içerebilir.")
         }
         .sheet(isPresented: $showsHistory) {
             cleanupHistory
@@ -152,23 +162,35 @@ struct SweepWindow: View {
                 Text("Medya Benzerliği")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                Text(percentage(model.similarityThreshold))
+                Text(percentage(model.displayedThreshold))
                     .font(.subheadline.monospacedDigit())
             }
             HStack(spacing: 8) {
                 Text(percentage(10))
                 Slider(value: Binding(
-                    get: { Double(model.similarityThreshold) },
-                    set: { model.setSimilarityThreshold(Int($0)) }
-                ), in: 10...100, step: 1)
+                    get: { Double(model.displayedThreshold) },
+                    set: { value in
+                        model.previewThreshold(Int(value.rounded()))
+                        if NSApp.currentEvent?.type == .keyDown { model.finishThresholdEdit() }
+                    }
+                ), in: 10...100, step: 1, onEditingChanged: { editing in
+                    if !editing { model.finishThresholdEdit() }
+                })
                 .labelsHidden()
                 .accessibilityLabel("Medya Benzerliği")
-                .accessibilityValue(percentage(model.similarityThreshold))
+                .accessibilityValue(percentage(model.displayedThreshold))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: model.setSimilarityThreshold(model.displayedThreshold + 1)
+                    case .decrement: model.setSimilarityThreshold(model.displayedThreshold - 1)
+                    @unknown default: break
+                    }
+                }
                 .disabled(!model.canAdjustSimilarity)
                 Text(percentage(100))
             }
             .font(.caption.monospacedDigit())
-            Text(model.similarityThreshold == 100
+            Text(model.displayedThreshold == 100
                  ? "Yalnızca birebir eşleşmeler"
                  : "Fotoğraflar, hareketli GIF ve WebP dosyaları ile videolar görsel olarak karşılaştırılır.")
                 .font(.caption)
@@ -406,6 +428,13 @@ struct SweepWindow: View {
                         Button("İşareti Kaldır", action: model.unmarkSelection)
                     }
                     .disabled(model.selection.isEmpty || model.isBusy)
+                }
+                HStack {
+                    Button("Kalıcı Olarak Sil…", role: .destructive) {
+                        quickLookURL = nil
+                        showsPermanentDelete = true
+                    }
+                    .disabled(!model.canMove)
                     Spacer(minLength: 4)
                     Button("İşaretlileri Taşı", systemImage: "trash") {
                         quickLookURL = nil

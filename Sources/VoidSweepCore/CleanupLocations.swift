@@ -19,12 +19,12 @@ struct CleanupLocations {
     static let recycleName = "#recycle"
     static let holdingName = ".VoidSweep-Quarantine"
     static let customRecycleSubdirectory = ".VoidSweep-Recycle"
-    private static let holdingNames: Set<String> = [
-        recycleName, holdingName.lowercased(), customRecycleSubdirectory.lowercased(), ".trash", ".trashes"
+    private static let excludedFolderNames: Set<String> = [
+        recycleName, holdingName.lowercased(), customRecycleSubdirectory.lowercased(), ".trash", ".trashes", "@eadir"
     ]
 
     static func isHoldingFolder(_ name: String) -> Bool {
-        holdingNames.contains(name.lowercased())
+        excludedFolderNames.contains(name.lowercased())
     }
 
     static func containsHoldingFolder(_ url: URL) -> Bool {

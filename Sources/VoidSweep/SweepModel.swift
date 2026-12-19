@@ -11,6 +11,8 @@ final class SweepModel {
     private(set) var isScanning = false
     private(set) var isCancelling = false
     private(set) var similarityThreshold = 90
+    private var pendingThreshold: Int?
+    var displayedThreshold: Int { pendingThreshold ?? similarityThreshold }
     private(set) var isRefining = false
     private(set) var similarityProgress: PhotoSimilarityIndex.Progress?
     private(set) var status: String?
@@ -37,7 +39,7 @@ final class SweepModel {
     @ObservationIgnored private var detailsCache: [DetailsCacheKey: MediaDetails] = [:]
     private var reviewBeforeAutomaticMarks: ReviewMarks?
     private var scanReport: ScanReport?
-    private var movedFromScan: Set<URL> = []
+    private var removedFromScan: Set<URL> = []
     private var scanBatches: Set<UUID> = []
     private var filesByID: [URL: MediaFile] = [:]
     private var resultOrder: [URL: Int] = [:]
@@ -180,7 +182,18 @@ final class SweepModel {
         worker.cancel()
     }
 
+    func previewThreshold(_ value: Int) {
+        guard canAdjustSimilarity else { return }
+        pendingThreshold = value
+    }
+
+    func finishThresholdEdit() {
+        guard let pendingThreshold else { return }
+        setSimilarityThreshold(pendingThreshold)
+    }
+
     func setSimilarityThreshold(_ value: Int) {
+        pendingThreshold = nil
         guard canAdjustSimilarity else { return }
         let threshold = min(100, max(10, value))
         guard threshold != similarityThreshold else { return }
@@ -199,7 +212,7 @@ final class SweepModel {
         groupingWorker = nil
         groupingRequest = nil
         guard let scanReport else { return }
-        let removed = movedFromScan
+        let removed = removedFromScan
         let threshold = similarityThreshold
 
         if threshold == 100 {
@@ -273,7 +286,7 @@ final class SweepModel {
         stopRefinement()
         similarityThreshold = 100
         status = error.localizedDescription
-        if let scanReport { show(scanReport.excluding(movedFromScan)) }
+        if let scanReport { show(scanReport.excluding(removedFromScan)) }
     }
 
     func markSelection() {
@@ -331,6 +344,15 @@ final class SweepModel {
         }
     }
 
+    func deleteMarkedPermanently() {
+        guard canMove, let report else { return }
+        let marked = review.marked
+        let recycleFolder = recycleFolder
+        runCleanup(.deleting) { cleanup in
+            try await cleanup.deleteMarkedPermanently(marked, in: report.groups, recycleFolder: recycleFolder)
+        }
+    }
+
     func setRecycleFolder(_ url: URL?) {
         recycleFolder = url?.standardizedFileURL
         defaults.set(recycleFolder?.path, forKey: "nasRecycleFolder")
@@ -379,11 +401,11 @@ final class SweepModel {
         let needsRescan = previousScan && scanReport != nil && !result.completed.isEmpty
         if !previousScan && !result.completed.isEmpty {
             switch activity {
-            case .moving:
-                scanBatches.insert(result.batchID)
-                movedFromScan.formUnion(result.completed)
+            case .moving, .deleting:
+                if activity == .moving { scanBatches.insert(result.batchID) }
+                removedFromScan.formUnion(result.completed)
             case .undoing:
-                movedFromScan.subtract(result.completed)
+                removedFromScan.subtract(result.completed)
                 scanReport = scanReport?.refreshingFiles(from: result)
                 similarityIndex?.refreshRestoredFiles(from: result)
             }
@@ -391,7 +413,11 @@ final class SweepModel {
         }
         cleanupIssues = result.issues
         let count = result.completed.count.formatted()
-        let action = activity == .moving ? "taşındı" : "geri alındı"
+        let action = switch activity {
+        case .moving: "taşındı"
+        case .deleting: "kalıcı olarak silindi"
+        case .undoing: "geri alındı"
+        }
         let failure = cleanupIssues.isEmpty ? "" : " · \(cleanupIssues.count.formatted()) sorun"
         let rescan = needsRescan ? " · Sonuçları güncellemek için yeniden tara" : ""
         cleanupStatus = "\(count) dosya \(action)\(failure)\(rescan)"
@@ -424,7 +450,7 @@ final class SweepModel {
         similarityIndex = nil
         report = nil
         scanReport = nil
-        movedFromScan = []
+        removedFromScan = []
         scanBatches = []
         status = nil
         cleanupStatus = nil
@@ -445,11 +471,13 @@ private struct DetailsCacheKey: Hashable {
 
 enum CleanupActivity {
     case moving
+    case deleting
     case undoing
 
     var title: String {
         switch self {
         case .moving: "Dosyalar taşınıyor…"
+        case .deleting: "Dosyalar kalıcı olarak siliniyor…"
         case .undoing: "Dosyalar geri alınıyor…"
         }
     }

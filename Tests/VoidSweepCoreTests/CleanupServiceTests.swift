@@ -439,3 +439,69 @@ private func storedPhotos(in folder: URL) throws -> [URL] {
     #expect(try exists(chosen))
     #expect(try await service.history().isEmpty)
 }
+
+@Test func permanentDeletionSkipsSidecarsReplacementsAndUnmarkedFiles() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("share/Photos")
+    let keeper = try fixture.write("share/Photos/a.jpg", bytes: Data([1]))
+    let selected = try fixture.write("share/Photos/b.jpg", bytes: Data([1]))
+    let paired = try fixture.write("share/Photos/c.jpg", bytes: Data([1]))
+    let replaced = try fixture.write("share/Photos/d.jpg", bytes: Data([1]))
+    let outsider = try fixture.write("outside.jpg", bytes: Data([1]))
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
+    try fixture.write("share/Photos/C.XMP", bytes: Data([5]))
+    try Data([8]).write(to: replaced, options: .atomic)
+    let service = networkService(fixture, share: photos.deletingLastPathComponent())
+    let result = try await service.deleteMarkedPermanently(
+        [selected, paired, replaced, outsider], in: report.groups
+    )
+    #expect(result.completed == [selected])
+    #expect(Set(result.issues.map(\.url)) == [paired, replaced])
+    #expect(try !exists(selected))
+    #expect(try exists(keeper))
+    #expect(try exists(paired))
+    #expect(try exists(outsider))
+    #expect(try Data(contentsOf: replaced) == Data([8]))
+    #expect(try await service.history().isEmpty)
+    #expect(try !exists(photos.appending(path: CleanupLocations.holdingName)))
+}
+
+@Test func permanentDeletionRequiresAnIndependentUnchangedKeeper() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let photos = try fixture.directory("photos")
+    let keeper = try fixture.write("photos/a.jpg", bytes: Data([1]))
+    let selected = try fixture.write("photos/b.jpg", bytes: Data([1]))
+    let report = try await ExactDuplicateScanner().scan(roots: [photos])
+    let service = networkService(fixture, share: fixture.root)
+    let all = try await service.deleteMarkedPermanently([keeper, selected], in: report.groups)
+    #expect(all.completed.isEmpty)
+    #expect(all.issues.count == 2)
+    try FileManager.default.removeItem(at: keeper)
+    let missing = try await service.deleteMarkedPermanently([selected], in: report.groups)
+    #expect(missing.completed.isEmpty)
+    #expect(missing.issues.map(\.url) == [selected])
+    try FileManager.default.linkItem(at: selected, to: keeper)
+    let aliases = try await ExactDuplicateScanner().scan(roots: [photos])
+    let linked = try await service.deleteMarkedPermanently([selected], in: aliases.groups)
+    #expect(linked.issues.map(\.url) == [selected])
+    #expect(try exists(selected))
+}
+
+@Test func permanentDeletionCannotRemoveASubstitutedDirectoryOrSymbolicLink() throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let original = try fixture.write("photo.jpg", bytes: Data([1]))
+    let snapshot = try FileSnapshot(url: original)
+    try FileManager.default.removeItem(at: original)
+    _ = try fixture.directory("photo.jpg")
+    let child = try fixture.write("photo.jpg/child.jpg", bytes: Data([2]))
+    #expect(throws: (any Error).self) { try snapshot.deleteFile(at: original) }
+    #expect(try exists(child))
+    let link = fixture.root.appending(path: "link.jpg")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: child)
+    #expect(throws: (any Error).self) { try snapshot.deleteFile(at: link) }
+    #expect(try exists(link))
+    #expect(try exists(child))
+}
