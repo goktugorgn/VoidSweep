@@ -2,6 +2,39 @@
 
 [Dashboard](Dashboard.md) · [Tekrar etme adımları](Development.md)
 
+## Benzerlik kalibrasyonu · 0.4.0 build 6
+
+`4648b38` tabanında macOS 27.3.1 arm64 ve Swift 6.4.4 ile geçici ölçüm aracı çalıştırıldı. SMB üzerinde yazma engellendi. Önceki yol ve boyut özeti aynıydı. 5.738.538.905 baytlık örneklemde 787 fotoğraf, 26 sabit WebP, 7 animasyonlu WebP, 30 hareketli GIF ve 150 MP4 vardı. Okuma sorunu çıkmadı. %100’de 7 ve %90’da 16 grubun üyelik ve puan özetleri önceki ölçümle eşleşti.
+
+Hazır eşiklerin eklenmesinden sonra temiz yerel derlemede 59 test geçti. Çekirdek kapsamı %94,9 ve model kapsamı %87,8. SwiftUI menüsü elle denenmedi. Release paketinin imzası, Info.plist, simge, çalıştırılabilir dosyası ve lisansı doğrulandı.
+
+### Arşivdeki çiftler
+
+Birebir kopyalar birleştirildikten sonra 806 sabit ve 187 hareketli temsilci kendi sınıflarında karşılaştırıldı. 341.806 çift için uygulama puanından ayrı olarak 64 × 64 örneklerde RGB ortalama mutlak hatası ve 8 × 8 bloklarda parlaklık SSIM ortalaması kullanıldı. Her karede hata ≤10 ve SSIM ≥0,90 ise süreleri uyumlu çiftler yakın sayıldı. En yüksek hata ≥25 ve en düşük SSIM ≤0,55 ise veya süre farkı uzun sürenin en az %25’i ise uzak sayıldı. Süre oranı hesabında payda en az 1,875 saniye. Diğer çiftler belirsiz. Gruplarda aynı temsilciye ait kopyalar hariç tüm çiftler sayıldı.
+
+| Eşik | Yakın bulunan | Yakın kaçan | Belirsiz bulunan | Uzak bulunan |
+|---|---:|---:|---:|---:|
+| %90 | 8 | 2 | 1 | 0 |
+| %88 | 10 | 0 | 2 | 0 |
+| %86 | 10 | 0 | 5 | 0 |
+
+Bu üç eşikte birebir gruplar dışındaki sonuçlar fotoğraflardı. İnsan etiketleri olmadığı için gerçek hata oranları bilinmiyor. Özellikle hareketli içeriklerde aynı beş kareye dayanan iki yöntem de aradaki değişimleri kaçırabilir.
+
+### Kontrollü örnekler
+
+Yola göre sıralanan her türde her üçüncü temsilci kontrole ayrıldı. 663 kaynak kalibrasyonda, 330 kaynak kontrolde kullanıldı. Her kaynağın küçük görseli veya beş karesi bellekte JPEG 0,85 ile ve ayrıca boyutlar üçte ikiye indirilerek JPEG 0,65 ile sıkıştırıldı. İki sürüm de eşleşmeli. Karşı örnekte görüntünün merkezinde toplam alanın dörtte biri siyah ve beyaz bloklarla kaplandı. Hareketli içerikte yalnız son örnek kare kapatıldı. Bu değişim eşleşmemeli. Beş karede en düşük puan kullanıldı. Bu deney gerçek video kodlama, zaman kayması veya ses farklarını sınamaz.
+
+| Kontrol | Pozitif | Negatif | Kaçan %90 | Kaçan %88 | Kaçan %86 |
+|---|---:|---:|---:|---:|---:|
+| Fotoğraf | 520 | 260 | 91 | 53 | 35 |
+| Sabit WebP | 16 | 8 | 1 | 0 | 0 |
+| Animasyonlu WebP | 4 | 2 | 3 | 3 | 2 |
+| GIF | 20 | 10 | 7 | 4 | 4 |
+| MP4 | 100 | 50 | 38 | 24 | 14 |
+| Toplam | 660 | 330 | 140 | 84 | 55 |
+
+Üç eşikte de 330 karşı örnekte yanlış eşleşme yoktu. %86 kalibrasyonda 1.326 pozitifin 1.260’ını ve kontrolde 660 pozitifin 605’ini yakaladı. Format başına kalibrasyonda sıfır yanlış eşleşmeyle en az %95 yakalama sağlayan en yüksek değerler fotoğraf ve MP4 için %86, sabit WebP için %85, animasyonlu WebP için %80 ve GIF için %79 oldu. Küçük kümelerde bunlar keşif amaçlıdır. [Eşiklere göre toplu sayılar](Calibration.csv) %45–99 aralığında eğitim ve kontrol için doğru pozitif, kaçan, yanlış pozitif ve doğru negatif sayılarını içerir. AWEBP animasyonlu WebP’yi gösterir.
+
 ## 7b29281 · İkinci tarama ve SQLite sorguları
 
 ### 12,15 saniyeden 16,72 saniyeye çıkış

@@ -33,7 +33,7 @@ Bir fotoğrafın orijinali Mac’te, mesajlaşma için küçültülmüş sürüm
 | **Benzer fotoğraf** | Sabit WebP dahil fotoğrafların yapısı ve renkleri. Aynı karenin farklı çözünürlük ve biçimdeki sürümleri de eşleşebilir. | Önce piksel sayısı en yüksek kopyayı. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme tarihi değerlendirilir. |
 | **Benzer hareketli medya** | Süre ve beş örnek kare. Hareketli WebP, GIF ve MP4 birbiriyle eşleşebilir. Ses ve diğer kareler farklı olabilir. | Bu grupları elle incelemeye bırakır. |
 
-**Medya Benzerliği** kaydırıcısı `%10–%100` aralığında çalışır ve `%90` ile açılır. Sürüklerken yüzdeyi görebilirsin. Yeni eşik kaydırıcıyı bıraktığında uygulanır. `%100` yalnızca birebir grupları gösterir. Eşiği düşürdükçe birbirine daha az benzeyen fotoğraflar da sonuçlara girebilir. İlk görsel karşılaştırmadan sonra eşik değişince gruplar bellekteki izlerden yeniden kurulur ve önceki işaretler temizlenir.
+**Medya Benzerliği** kaydırıcısı `%10–%100` aralığında çalışır ve `%90` ile açılır. **Hazır eşikler** menüsünden tüm medya için %88 veya %86 seçerek daha fazla adayı inceleyebilirsin. [Ölçüm ve sınırlar](obsidian/Validation.md) bölümünde farkları görebilirsin. Sürüklerken yüzdeyi görebilirsin. Yeni eşik kaydırıcıyı bıraktığında uygulanır. `%100` yalnızca birebir grupları gösterir. Eşiği düşürdükçe birbirine daha az benzeyen fotoğraflar da sonuçlara girebilir. İlk görsel karşılaştırmadan sonra eşik değişince gruplar bellekteki izlerden yeniden kurulur ve önceki işaretler temizlenir.
 
 ### Kesintiden sonra devam
 

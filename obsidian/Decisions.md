@@ -2,6 +2,10 @@
 
 [Dashboard](Dashboard.md) · Güncel davranış için [Ürün](Product.md) ve [Mimari](Architecture.md)
 
+## Hazır benzerlik eşikleri
+
+[Ölçümde](Validation.md) %88, piksel ve yapı ölçütlerine göre yakın olan tüm çiftleri getiren en yüksek eşikti. %86, kalibrasyonda değiştirilmiş karşı örnekleri kabul etmeden sıkıştırılmış örneklerin en az %95’ini yakalayan en yüksek eşikti. Daha düşük eşiklerde belirsiz çift sayısı arttı. Varsayılan %90 kaldı. Hareketli örnek sayısı ve insan etiketleri türe özgü bir karar için yetersiz. Kullanıcı tek bir ortak eşik seçer.
+
 ## Tekrar taramasında değişken bekleme · 7b29281
 
 Önceki iki SMB tekrarında 4,56 saniyelik farkın kaynağı keşif aşamasıydı. Sürenin büyük bölümü ilk medya girdisinden önce geçti. Diğer dizin okuma yöntemlerinde de ilk alt klasörü bekleme süresi değişti. NAS, ağ ve macOS önbelleği etkileri ayrı ölçülmedi. Yeni, değişen ve silinen dosyaları fark edebilmek için her taramada klasörleri yeniden listeliyoruz.

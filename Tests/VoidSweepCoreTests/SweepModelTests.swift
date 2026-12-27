@@ -253,3 +253,17 @@ private func waitForIdle(_ model: SweepModel) async throws {
     try await waitForIdle(model)
     #expect(model.report?.groups.isEmpty == true)
 }
+
+@MainActor
+@Test func similarityPresetsReplacePendingSliderValues() {
+    let model = SweepModel()
+    #expect(model.similarityThreshold == SimilarityPreset.standard.rawValue)
+    #expect(SimilarityPreset.allCases.map(\.rawValue) == [100, 90, 88, 86])
+    for preset in SimilarityPreset.allCases {
+        model.previewThreshold(50)
+        model.setSimilarityThreshold(preset.rawValue)
+        model.finishThresholdEdit()
+        #expect(model.displayedThreshold == preset.rawValue)
+        #expect(model.similarityThreshold == preset.rawValue)
+    }
+}

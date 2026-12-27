@@ -2,6 +2,13 @@ import AppKit
 import Observation
 import VoidSweepCore
 
+enum SimilarityPreset: Int, CaseIterable {
+    case exact = 100
+    case standard = 90
+    case expanded = 88
+    case broad = 86
+}
+
 @MainActor
 @Observable
 final class SweepModel {
@@ -10,7 +17,7 @@ final class SweepModel {
     private(set) var progress: ScanProgress?
     private(set) var isScanning = false
     private(set) var isCancelling = false
-    private(set) var similarityThreshold = 90
+    private(set) var similarityThreshold = SimilarityPreset.standard.rawValue
     private var pendingThreshold: Int?
     var displayedThreshold: Int { pendingThreshold ?? similarityThreshold }
     private(set) var isRefining = false
@@ -115,7 +122,7 @@ final class SweepModel {
         guard !isBusy, sources.isEmpty, !previousSources.isEmpty else { return }
         addSources(previousSources)
         let saved = defaults.integer(forKey: "lastScanThreshold")
-        setSimilarityThreshold((10...100).contains(saved) ? saved : 90)
+        setSimilarityThreshold((10...100).contains(saved) ? saved : SimilarityPreset.standard.rawValue)
         status = "Klasörleri kontrol edip Tara’ya basın. Değişmeyen dosyaların kayıtlı analizleri kullanılacak."
     }
 

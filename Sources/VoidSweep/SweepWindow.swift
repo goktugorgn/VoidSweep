@@ -162,6 +162,17 @@ struct SweepWindow: View {
                 Text("Medya Benzerliği")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
+                Menu("Hazır eşikler") {
+                    ForEach(SimilarityPreset.allCases, id: \.self) { preset in
+                        Button("\(preset.title) · \(percentage(preset.rawValue))") {
+                            model.setSimilarityThreshold(preset.rawValue)
+                        }
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .disabled(!model.canAdjustSimilarity)
+                .help("Seçilen eşik tüm medya türlerine uygulanır. Eşik değişince işaretler temizlenir.")
                 Text(percentage(model.displayedThreshold))
                     .font(.subheadline.monospacedDigit())
             }
@@ -631,6 +642,17 @@ struct SweepWindow: View {
         }
         .padding(20)
         .frame(minWidth: 500, idealWidth: 620, minHeight: 300, idealHeight: 400)
+    }
+}
+
+private extension SimilarityPreset {
+    var title: String {
+        switch self {
+        case .exact: "Yalnızca birebir"
+        case .standard: "Varsayılan"
+        case .expanded: "Daha fazla eşleşme"
+        case .broad: "Geniş inceleme"
+        }
     }
 }
 

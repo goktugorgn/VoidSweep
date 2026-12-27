@@ -89,6 +89,7 @@ Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi
 
 - Geçici bir kökte gerçek bir PNG/JPEG, onun yeniden adlandırılmış kopyaları ve farklı boyutta bir fotoğraf kullan. Kopyalardan birini alt klasöre koy.
 - Seçiciden kökü ekle, eşiği %100’e getir ve tara. Yalnızca beklenen dosyaların aynı grupta belirdiğini gör. Sağ paneli ve `Space` ile Quick Look’u dene.
+- İşaret varken **Hazır eşikler** menüsünden %88 ve %86 seçeneklerini sırayla dene. Kaydırıcı, sonuçlar ve kaydedilen eşik uyumlu olmalı. Değer değişince işaretler temizlenmeli.
 - Aynı içerikli iki fotoğraf ve iki video oluştur. Her çiftte bir dosyanın değiştirilme zamanını ileri al. Öznitelikleri ve **Otomatik İşaretle** ile eski kopyaların işaretlendiğini kontrol et. Otomatik işaretlemeyi geri al ve **Bu Kopyayı Koru** ile bir grubun seçimini değiştir.
 - En az üç kopyalı bir grupta tek tıklama, `Shift` ile aralık, `⌘` ile ayrı seçim ve işaretlemeyi dene. Tam grubu seçip işaretlediğinde bir dosyanın işaretsiz kalmasını kontrol et.
 - Klasör çıkarıldığında ve yeniden tarama başladığında önceki seçimlerin temizlendiğini doğrula. Sorunlu kaynak testinde diğer kaynakların sonuçlarını ve sorun ayrıntılarını kontrol et.

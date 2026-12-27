@@ -7,7 +7,7 @@ VoidSweep, seçtiğin Mac ve bağlı ağ klasörlerinde birebir fotoğraf ve vid
 ## Tara ve incele
 
 1. **Klasör Ekle** ile kaynakları ekle ve **Tara**. Tarama alt klasörleri kapsar. **Okuma Sorunları** erişilemeyen veya okunamayan öğeleri gösterir.
-2. **Medya Benzerliği** ayarı %10–%100 arasında çalışır ve uygulama açıldığında %90’dan başlar. %100 yalnızca aynı boyutta ve aynı SHA-256 özetiyle doğrulanan dosya kopyalarını gösterir. Daha düşük eşikler benzer fotoğraf, hareketli GIF, WebP ve video gruplarını da getirir.
+2. **Medya Benzerliği** ayarı %10–%100 arasında çalışır ve uygulama açıldığında %90’dan başlar. **Hazır eşikler** tüm türler için %100, %90, %88 ve %86 sunar. Daha düşük değerler daha fazla aday getirir. Yüzde, eşleşmenin doğru olma olasılığını göstermez. %100 yalnızca aynı boyutta ve aynı SHA-256 özetiyle doğrulanan dosya kopyalarını gösterir. Daha düşük eşikler benzer fotoğraf, hareketli GIF, WebP ve video gruplarını da getirir.
 3. Eşiği tarama sonrasında da değiştirebilirsin. İlk görsel karşılaştırma medya dosyalarının izlerini hazırlar. Sonraki ayarlamalar aynı oturumdaki izleri kullanır. **Birebir Sonuçlara Dön** görsel hazırlığı durdurup %100 sonuçlarını gösterir.
 4. Sağ panel dosyanın biçimini, boyutunu, çözünürlüğünü ve değiştirilme tarihini gösterir. Okunabilir gömülü veriler varsa fotoğrafta çekim tarihi ve kamera bilgisi, videoda süre, kare hızı ve kodek de görünür. `Space` veya çift tıklama Quick Look’u açar.
 
