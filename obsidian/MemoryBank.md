@@ -15,7 +15,7 @@ VoidSweep, kullanıcının seçtiği klasörlerde medya kopyalarını bulur. Kul
 | Alan | Kodun başlangıç noktası | İlgili test ve korunacak davranış |
 | --- | --- | --- |
 | Dosya keşfi ve birebir karşılaştırma | [ExactDuplicateScanner](../Sources/VoidSweepCore/ExactDuplicateScanner.swift) | [ExactDuplicateScannerTests](../Tests/VoidSweepCoreTests/ExactDuplicateScannerTests.swift) · Örtüşen kökler, aynı boyutta farklı içerik, sembolik bağlantı, iptal ve erişim hataları |
-| Kalıcı analiz ve okuma hızı | [ScanCache](../Sources/VoidSweepCore/ScanCache.swift), [AdaptiveReads](../Sources/VoidSweepCore/AdaptiveReads.swift) | [IndexTests](../Tests/VoidSweepCoreTests/IndexTests.swift) · Değişen dosya, hasarlı indeks, yarım kalan analiz, görev sınırı ve sonuç sırası |
+| Kalıcı analiz ve okuma hızı | [ScanCache](../Sources/VoidSweepCore/ScanCache.swift), [AdaptiveReads](../Sources/VoidSweepCore/AdaptiveReads.swift) | [IndexTests](../Tests/VoidSweepCoreTests/IndexTests.swift) · Değişen dosya, hasarlı indeks, yarım kalan analiz, eşzamanlı indeks sorguları, görev sınırı ve sonuç sırası |
 | Fotoğraf benzerliği | [PhotoFingerprint](../Sources/VoidSweepCore/PhotoFingerprint.swift), [PhotoSimilarityIndex](../Sources/VoidSweepCore/PhotoSimilarityIndex.swift) | [PhotoSimilarityTests](../Tests/VoidSweepCoreTests/PhotoSimilarityTests.swift) · Doğrudan referans eşleşmesi, tüm eşiklerde aday doğruluğu, kalite sırası ve önbellekten gruplama |
 | GIF, WebP ve video | [MediaFingerprint](../Sources/VoidSweepCore/MediaFingerprint.swift) | [MotionTests](../Tests/VoidSweepCoreTests/MotionTests.swift) · Aynı hareketin GIF, WebP ve MP4 biçimleri, sabit WebP ve eski indeks kayıtları, farklı süre ve kareler, bozuk video ve elle inceleme |
 | Teknik bilgiler ve seçim | [MediaDetails](../Sources/VoidSweepCore/MediaDetails.swift), [ReviewMarks](../Sources/VoidSweepCore/ReviewMarks.swift) | [MediaReviewTests](../Tests/VoidSweepCoreTests/MediaReviewTests.swift) · Fotoğraf kimliği, EXIF, video yönü, süre ve 5.000 grupta koruma |
@@ -34,7 +34,7 @@ VoidSweep, kullanıcının seçtiği klasörlerde medya kopyalarını bulur. Kul
 
 | Belirti | İlk kontrol |
 | --- | --- |
-| İkinci tarama beklenenden uzun | Keşif, SHA-256, görsel hazırlık ve gruplamayı ayrı ölç. Aynı klasörleri ve eşiği kullandığını kontrol et. Yeniden kullanılan özet ve iz sayılarını karşılaştır. |
+| İkinci tarama beklenenden uzun | İlk medya dosyasına kadar geçen süreyi, keşfi, SHA-256 karşılaştırmasını, görsel hazırlığı ve gruplamayı ayrı ölç. Aynı klasörleri ve eşiği kullandığını kontrol et. Yeniden kullanılan özet ve iz sayılarını karşılaştır. |
 | Dosya değişmemiş görünüyor ama yeniden işleniyor | Hacim, bağlama yolu, dosya numarası, boyut, `mtime` ve `ctime` değerlerini incele. SMB üzerinde salt okumanın zaman alanlarına etkisi için [karar kaydına](Decisions.md) bak. |
 | İndeks açılamıyor | Uygulama hesapları yeniden yapabilir. `Index/analysis.sqlite` geçmişten bağımsızdır. `Undo/` kullanıcı dosyalarını geri almak için gereklidir ve korunur. |
 | Bir video %100’de var, benzer grupta yok | Kodek desteğini, süre farkını, kare skorlarını ve okuma sorunlarını kontrol et. Çözme hatasında doğrulanmış birebir grup korunur. |

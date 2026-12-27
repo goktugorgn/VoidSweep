@@ -129,3 +129,9 @@ Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi
 3. %100’de keşif ve SHA-256 karşılaştırmasını ayrı ölç. Toplam medya boyutunu, eş boyutlu adayların sayısını ve boyutunu ayrı raporla. %90’a inince ilk görsel hazırlık süresini ve gruplama süresini ayır. Aynı oturumda eşiği tekrar değiştirmek yalnızca hazır izlerle gruplamayı ölçer.
 4. İkinci geçişte süreci yeniden başlat, aynı indeksi aç ve aynı kaynakları tekrar tara. İki geçişte de tepe bellek, süre, atlanan dosya, sorun, grup ve dosya sayılarını kaydet. Çekirdek ölçümünde yeniden kullanılan özet ve iz sayılarını ekle. İşletim sistemi önbelleğinin durumunu belirt.
 5. Değişmeyen örneklemde aynı eşiklerde grup üyeliklerini karşılaştır. Fark varsa dosya kimliğini ve çözme hatalarını incele. GIF, WebP ve MP4 çiftlerini elle değerlendir. [Doğrulama](Validation.md) sayfasında toplu sonuçları paylaş, kişisel yolları ve dosya adlarını yayımlama.
+
+## Tekrar taramasında süre karşılaştırması
+
+- İlk dosya bulunana kadar geçen süreyi keşfin parçası olarak kaydet. Grup ve dosya sayılarının yanı sıra %100 ve %90 grup üyelikleri ile skorları denetle. Örneğin değişmediğini sıralanmış yollar ve boyutlar üzerinden yerelde doğrula.
+- Her sürüm için boş indeksle başlatılan tarama ile aynı indeksi yeniden açan ikinci süreci ayrı göster. İşletim sisteminin dizin önbelleği SQLite indeksinden bağımsızdır.
+- İndeks okuma maliyetini ayırmak için aynı dolu indeksle önce bir hazırlık taraması yap. Ardından eski ve yeni sürümü sırayı dönüşümlü değiştirerek ayrı süreçlerde ölç. Tüm özet ve izlerin kullanıldığını denetle. Bu hızlı tekrarlarda medyanı ve aralığı bildir. Normal ikinci tarama süresiyle karıştırma.

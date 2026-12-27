@@ -2,6 +2,12 @@
 
 [Dashboard](Dashboard.md) · Güncel davranış için [Ürün](Product.md) ve [Mimari](Architecture.md)
 
+## Tekrar taramasında değişken bekleme · 7b29281
+
+Önceki iki SMB tekrarında 4,56 saniyelik farkın kaynağı keşif aşamasıydı. Sürenin büyük bölümü ilk medya girdisinden önce geçti. Diğer dizin okuma yöntemlerinde de ilk alt klasörü bekleme süresi değişti. NAS, ağ ve macOS önbelleği etkileri ayrı ölçülmedi. Yeni, değişen ve silinen dosyaları fark edebilmek için her taramada klasörleri yeniden listeliyoruz.
+
+İndeks isabetlerinde aynı sorguyu kullanıyoruz. SQLite satırını aktör içinde kopyaladıktan sonra doğrulama ve çözme işlerini ayrı görevlerde yapıyoruz. Tüm işlerin indeksten geldiği aralıklarda eşzamanlılık daha hızlı artıyor. Dosya kimliği, zamanlar, bütünlük ve okuma sonrası denetimler korunuyor. İndeks biçimi değişmedi.
+
 ## Görsel okuma hızı ve WebP · 2026-12-17
 
 Fotoğraf, animasyon ve video hazırlığı farklı süreler alır. Tek bir uzun video işlemi, saniyede tamamlanan dosya sayısını geçici olarak düşürebilir. Görsel analizde eşzamanlılık sınırını azaltmadan önce yavaşlamayı iki ölçümde doğruluyoruz. Okuma hatasında hemen geri çekiliyoruz. Donanım ve güç sınırları, SHA-256 aşaması, görsel çözünürlüğü ve süre toleransı korunuyor.

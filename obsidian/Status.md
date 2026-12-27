@@ -1,20 +1,21 @@
 # Durum ve devir
 
-[Dashboard](Dashboard.md) · [Proje hafızası](MemoryBank.md) · [Doğrulama](Validation.md) · 2026-12-17
+[Dashboard](Dashboard.md) · [Proje hafızası](MemoryBank.md) · [Doğrulama](Validation.md) · `7b29281`
 
 ## Güncel sürüm
 
 **0.4.0, build 6** · [Kaynak geçmişi](https://github.com/goktugorgn/VoidSweep/commits/main/) · [main dalının testleri](https://github.com/goktugorgn/VoidSweep/actions/workflows/tests.yml?query=branch%3Amain)
 
 - İlk 0.4.0 sürümünün kaynak tabanı `308053a`. Son değişikliklerde sürüm numarası korunarak `dist/VoidSweep.app` yeniden üretildi. Yerel paket arm64, minimum macOS 27.0 ve ad hoc imzalı.
-- `4de4b53` sonrasındaki görsel okuma ve WebP değişiklikleriyle yerelde 50 test geçti. Satır kapsamı çekirdekte %94,9 ve uygulama modelinde %86,9. SwiftUI penceresi ayrıca elle denenmeli. [Ortam ve kapsam](Validation.md) · [H.264 denemesi](Development.md#kalıcı-indeks-ve-hareketli-medya)
+- Temiz yerel derlemede 58 test geçti. Satır kapsamı çekirdekte %94,9 ve uygulama modelinde %87,6. SwiftUI penceresi ayrıca elle denenmeli. [Ortam ve kapsam](Validation.md) · [H.264 denemesi](Development.md#kalıcı-indeks-ve-hareketli-medya)
 - Kalıcı indeksle 1.000 sentetik JPEG iki ayrı süreçte tarandı. İlk tarama 252,7 ms, ikinci tarama 164,8 ms sürdü. Her iki çalışmada aynı sayıda grup ve sıfır sorun görüldü. Bu süreler yerel disk ve çekirdek için geçerlidir.
 
 ## Son değişiklikler
 
+- **İndeks okuma.** SQLite sorgusu bağlantı başına bir kez hazırlanıyor. Doğrulama ve JSON çözme paralel yürütülüyor. Tamamı indeksten gelen ölçüm aralıklarında görev sayısı donanım sınırına kadar daha hızlı artıyor.
+
 - **WebP.** Tek kareli WebP fotoğraflarla, animasyonlar GIF ve videolarla karşılaştırılıyor. Eski WebP görsel kayıtları ilk taramada yeniden hesaplanıyor. Diğer geçerli kayıtlar korunuyor.
 - **Görsel hazırlık.** Geçici yavaşlamalarda eşzamanlı görev sayısı hemen azaltılmıyor. Okuma hatasında sınır hemen düşüyor.
-
 - **Klasör keşfi.** Aynı kökteki dosyalarda tekrarlanan yol işlemleri azaltıldı. macOS aynı kökü farklı biçimde verdiğinde yol standartlaştırması korunuyor.
 - **Tekrar tarama.** SQLite indeksi tamamlanan dosya özetlerini ve görsel izleri saklıyor. Son klasörler ve eşik kullanıcı isteğiyle geri geliyor. Yeni tarama klasörleri yeniden listeliyor. İşaretler geri yüklenmiyor.
 - **Performans.** Eşzamanlı okuma sayısı makine kaynaklarına, güç ve ısı durumuna ve işlerin tamamlanma hızına uyarlanıyor. Fotoğraf izi Accelerate ile hesaplanıyor. Yapay zekâ kullanılmıyor.
@@ -23,7 +24,7 @@
 
 ## Gerçek SMB ölçümü
 
-[Aynı 1.000 dosyada](Validation.md) 33 WebP (7 hareketli), 30 GIF ve 150 MP4 vardı. İlk görsel analiz 225,99 saniyeden 152,58 saniyeye indi. İlk tarama toplam 156,62 sn, tekrar 16,72 sn sürdü. Tekrarda klasör keşfi bu kez 15,29 sn sürdü. Önceki ve yeni sonuçların grup üyelikleri ve skorları aynıydı. Önceki tam arşiv karşılaştırması kullanıcının süre tercihiyle durduruldu. Tam taramayı kendiliğinden başlatma.
+[Aynı 1.000 dosyada](Validation.md) ilk tarama 137,54 sn, ikinci tarama 7,81 sn sürdü. Tekrarın 7,73 saniyesi klasör keşfine gitti. Sıcak önbellekle altışar denemede görsel izleri doğrulama ve yükleme medyanı 75,17 ms’den 21,90 ms’ye indi. NAS ilk girdiyi verene kadar beklenen süre hâlâ değişiyor. Önceki tam arşiv karşılaştırması kullanıcının süre tercihiyle durduruldu. Tam taramayı kendiliğinden başlatma.
 
 ## Açık doğrulamalar
 

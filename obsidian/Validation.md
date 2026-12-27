@@ -2,6 +2,45 @@
 
 [Dashboard](Dashboard.md) · [Tekrar etme adımları](Development.md)
 
+## 7b29281 · İkinci tarama ve SQLite sorguları
+
+### 12,15 saniyeden 16,72 saniyeye çıkış
+
+Önceki iki tarama çiftinde keşif 9,934 saniyeden 15,290 saniyeye çıktı. Görsel hazırlık ise 2,161 saniyeden 1,356 saniyeye indi. Toplam 4,562 saniyelik artışı keşifteki 5,356 saniyelik artış açıklıyor. Uzun ölçümde ilk medya girdisi 15,258 saniyede bildirildi. Ayrı ölçümde 4,872 saniyelik keşfin 4,791 saniyesi ilk alt klasörden girdi beklerken geçti. `FileManager`, `readdir` ve `getattrlistbulk` denemelerinde bekleme değişkendi. Ağ, sunucu ve macOS dizin önbelleği etkileri birbirinden ayrılmadı.
+
+### Aynı 1.000 dosyada iki süreç
+
+macOS 27.3.1 arm64, Swift 6.4.4, SDK 27.3, gerçek SMB, Swift `-O` ile ölçülen VoidSweepCore. Kesintiden önce 167/993 aşamasında kalan işlem ölçüme alınmadı. Yeniden bağlantı sonrası yeni bir yerel indeksle başlandı. Her tarama sürecinde `/Volumes` altına yazma engellendi. Dosya yol ve boyutlarının sıralı özeti önceki örnekle aynıydı. 787 diğer görsel, 33 WebP (7 hareketli), 30 hareketli GIF ve 150 MP4, toplam 5.738.538.905 bayt. Örnek seçimi keşif süresine dahildir.
+
+| Ölçüm | Boş yerel indeks | Aynı indeksi açan ikinci süreç |
+| --- | ---: | ---: |
+| İlk medya girdisi bildirimi | 3,676 sn | 2,250 sn |
+| Keşif (ilk bildirim dahil) | 10,102 sn | 7,733 sn |
+| Birebir karşılaştırma | 0,746 sn | 0,011 sn |
+| Görsel hazırlık | 126,680 sn | 0,063 sn |
+| %90 gruplama | 10,21 ms | 3,79 ms |
+| Toplam | 137,538 sn | 7,811 sn |
+| Kullanılan özet / iz | 0 / 0 | 18 / 993 |
+| Tepe bellek | 149 MiB | 17 MiB |
+
+İkinci taramanın %99’u keşifte geçti. 16,715 sn ile 7,811 sn arasındaki farkın tamamı uygulama değişikliğine bağlanamaz. macOS, Swift sürümü, SMB oturumu ve önbellek koşulları aynı değildi. Önceki bağlantıya ait indeks anahtarları yeni oturumdakilerden farklıydı. Dosya kimliği ve zaman damgaları üzerinden karşılaştırılan 18 özet ve 993 görsel izin içerikleri aynıydı. İki taramada da sıfır sorun, %100’de 7 çift, %90’da 7 birebir ve 9 benzer grupta 32 dosya görüldü. Üyelikler ve skor özetleri önceki ölçümle eşleşti.
+
+### Sıcak önbellekle karşılaştırma
+
+Aynı Mac ve SMB oturumunda aynı dolu yerel indeks kullanıldı. Bir hazırlık taraması hariç tutuldu. İki sürüm ayrı süreçlerde altışar kez çalıştırıldı. Her çiftte sıra tersine çevrildi. 12 ölçümün hepsinde 18 özet ve 993 iz kullanıldı, üyelik ve skorlar eşleşti, okuma sorunu yoktu.
+
+| Süre (medyan ve aralık) | 69a07f2 | 7b29281 |
+| --- | ---: | ---: |
+| Keşif | 36,42 ms (35,61–176,67) | 35,99 ms (35,78–696,59) |
+| Görsel izleri doğrulama ve yükleme | 75,17 ms (74,43–333,20) | 21,90 ms (21,43–23,27) |
+| Toplam | 168,79 ms (115,17–375,91) | 63,02 ms (62,07–725,19) |
+
+Görsel iz aşamasının medyanı %70,9 kısaldı. Önceki macOS 27.2.1 oturumunda aynı yöntemle ölçülen 75,99 ms ve 22,63 ms de aynı yönde sonuç verdi. Bu seri, tüm arşivin veya uzun aradan sonraki ikinci taramanın süresini tahmin etmez.
+
+### Yerel doğrulama
+
+`7b29281` temiz derlemesinde 58 sıralı Swift testi geçti. Satır kapsamı çekirdekte %94,9 (1898/2000), SweepModel’de %87,6 (472/539). Testler eşzamanlı sorguları, eski ve yenilenen kayıtları, okuma hatalarını ve görev sınırını kapsadı. SwiftUI elle denenmedi. 0.4.0 build 6 yerel arm64 paketinin plist, çalıştırma izni, simge, lisans ve ad hoc imzası doğrulandı.
+
 ## 2026-12-17 · Görsel okuma ve WebP · 4de4b53 sonrası
 
 macOS 27.2.1 arm64, Swift 6.4.2 ve gerçek SMB paylaşımı. Ön ölçümde eski kod, aynı örnek içinden seçilen 160 dosyanın görsel hazırlığında 46,01 saniyenin 27,99 saniyesini tek okuyucu sınırında geçirdi. 32 MP4, 10 GIF, 10 WebP ve 108 diğer görsel işlendi. Paralel işler arasında en fazla süreyi MP4 işlemleri aldı.
