@@ -6,7 +6,10 @@ public struct ReviewMarks: Sendable {
     private var keepers: [Int: URL] = [:]
     public private(set) var marked: Set<URL> = []
 
-    public init(groups: [DuplicateGroup]) {
+    public private(set) var locked: Set<URL>
+
+    public init(groups: [DuplicateGroup], locked: Set<URL> = []) {
+        self.locked = locked
         self.groups = groups
         var indices: [URL: Int] = [:]
         for (index, group) in groups.enumerated() {
@@ -27,12 +30,16 @@ public struct ReviewMarks: Sendable {
 
     public func isKeeper(_ id: URL) -> Bool {
         guard let index = groupIndices[id] else { return false }
-        return keepers[index] == id
+        return locked.contains(id) || keepers[index] == id
     }
 
     public mutating func markAutomatically() {
         for (index, group) in groups.enumerated() {
             guard let first = group.files.first else { continue }
+            if let protected = group.files.first(where: { locked.contains($0.id) }) {
+                keep(protected.id, in: index)
+                continue
+            }
             let best = group.files.dropFirst().reduce(first) { best, candidate in
                 DuplicateGroup.prefer(candidate, over: best) ? candidate : best
             }
@@ -42,7 +49,19 @@ public struct ReviewMarks: Sendable {
 
     public mutating func preserve(_ id: URL) {
         guard let index = groupIndices[id] else { return }
+        locked.insert(id)
         keep(id, in: index)
+    }
+
+    public mutating func unlock(_ id: URL) {
+        guard let index = groupIndices[id], locked.remove(id) != nil else { return }
+        // Unlocking alone must never schedule a file for removal.
+        updateKeeper(in: index)
+    }
+
+    public mutating func clearMarks() {
+        marked.removeAll()
+        keepers.removeAll()
     }
 
     @discardableResult
@@ -51,7 +70,7 @@ public struct ReviewMarks: Sendable {
         var keptCount = 0
         for index in touchedGroups {
             let files = groups[index].files.map(\.id)
-            let selectedInGroup = selection.intersection(files)
+            let selectedInGroup = selection.intersection(files).subtracting(locked)
             let unmarkedFiles = files.filter { !marked.contains($0) }
             if unmarkedFiles.allSatisfy(selectedInGroup.contains), let keeper = unmarkedFiles.first {
                 marked.formUnion(selectedInGroup.subtracting([keeper]))
@@ -73,7 +92,7 @@ public struct ReviewMarks: Sendable {
 
     private mutating func keep(_ id: URL, in index: Int) {
         marked.remove(id)
-        for file in groups[index].files where file.id != id {
+        for file in groups[index].files where file.id != id && !locked.contains(file.id) {
             marked.insert(file.id)
         }
         keepers[index] = id

@@ -39,6 +39,8 @@ import UniformTypeIdentifiers
     #expect(review.marked.count == 10_000)
 
     review.unmark([automaticKeeper])
+    #expect(review.isKeeper(alternative))
+    review.unlock(alternative)
     #expect(!review.isKeeper(alternative))
 }
 

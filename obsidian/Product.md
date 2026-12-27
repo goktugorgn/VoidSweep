@@ -25,10 +25,17 @@ Hareketli GIF, WebP ve videolarda süre ve beş örnek kare değerlendirilir. Te
 Önizleme seçimi ve kaldırma işareti ayrı durumlardır. `Shift` aralık, `⌘` ayrı satırları seçer. **Seçileni İşaretle** seçili dosyaları taşıma adayı yapar ve her grupta en az bir kopyayı işaretsiz bırakır.
 
 - **Otomatik İşaretle** benzer fotoğraf grubunda piksel sayısını önceliklendirir. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme zamanı değerlendirilir. Kalite sırası dosyanın ölçülebilen teknik özelliklerine dayanır.
-- Benzer hareketli medya gruplarında da aynı kalite sırasıyla bir kopya korunur ve diğerleri işaretlenir. Bu işlem önceki el seçimlerini değiştirebilir. Ses, kare hızı ve sıkıştırma kalitesi sıralamaya katılmaz. Taşımadan önce sonucu kontrol et.
+- Benzer hareketli medya gruplarında da aynı kalite sırasıyla bir kopya korunur ve diğerleri işaretlenir. Kilitli kopyalar otomatik ve elle işaretlemeden korunur. Ses, kare hızı ve sıkıştırma kalitesi sıralamaya katılmaz. Taşımadan önce sonucu kontrol et.
 - Birebir grupta en son değiştirilen dosya korunur. Tam eşitlikte sonuç sırasındaki ilk dosya kalır.
-- **Bu Kopyayı Koru** aynı gruptaki diğer dosyaları işaretler. **İşareti Kaldır** seçili işaretleri temizler. **İşaretlemeyi Geri Al** son otomatik işlemin önceki işaretlerini geri getirir.
+- **Bu Kopyayı Koru** seçilen yolu kilitler, gruptaki diğer kilitsiz ve hatasız dosyaları işaretler. Birden fazla kilit varsa hepsi korunur. **Kilidi Kaldır** kendi başına dosyayı işaretlemez. Kilitler eşik değişimi ve yeniden taramada sürer. Yol kaynak kapsamından çıkınca veya pencere oturumu kapanınca kilit kalkar.
+- **Tüm İşaretleri Temizle** kilitleri bırakır ve kaldırma işaretlerini temizler. **İşareti Kaldır** seçili işaretleri temizler. **İşaretlemeyi Geri Al** son otomatik işlemin önceki işaretlerini geri getirir.
 - Eşiği değiştirmek, kaynak listesini değiştirmek veya yeniden taramak mevcut işaretleri temizler. Satır seçimi ve işaretler oturum kapanınca kaybolur.
+
+## Temizlik turları
+
+Kaydırıcı sürüklenirken taşıma, silme ve işaretleme devre dışıdır. Yeni eşik veya işaretleme başladığında önceki işlem özeti kapanır. Taşıma, silme ve geri alma başladığında işaretler ve otomatik işaretlemeyi geri alma durumu sıfırlanır. İşlem başarısız olursa yeniden seçim gerekir. Hata veren hedefler aynı taramada otomatik seçimden çıkarılır.
+
+**Kalıcı Olarak Sil** penceresi hedef yollarını, eşleşme türlerini, eşiği, sayıları ve boyutu gösterir. Benzer gruptan bir hedef bile varsa SİL veya SIL yazılmalıdır. Yalnız birebir gruplarda düğme onayı yeterlidir. Yalnız başarılı silmelerin mantıksal boyutu tahmini kazanıma girer. Dosya sistemi ve NAS anlık görüntüleri nedeniyle fiziksel alan farkı değişebilir. Kalıcı silme geri alınamaz.
 
 ## Taşı ve geri al
 

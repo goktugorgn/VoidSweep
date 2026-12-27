@@ -1,16 +1,18 @@
 # Durum ve devir
 
-[Dashboard](Dashboard.md) · [Proje hafızası](MemoryBank.md) · [Doğrulama](Validation.md) · `39624c4` tabanı
+[Dashboard](Dashboard.md) · [Proje hafızası](MemoryBank.md) · [Doğrulama](Validation.md) · `e409c6a` tabanı
 
 ## Güncel sürüm
 
 **0.4.0, build 6** · [Kaynak geçmişi](https://github.com/goktugorgn/VoidSweep/commits/main/) · [main dalının testleri](https://github.com/goktugorgn/VoidSweep/actions/workflows/tests.yml?query=branch%3Amain)
 
 - İlk 0.4.0 sürümünün kaynak tabanı `308053a`. Son değişikliklerde sürüm numarası korunarak `dist/VoidSweep.app` yeniden üretildi. Yerel paket arm64, minimum macOS 27.0 ve ad hoc imzalı.
-- Temiz yerel derlemede 61 test geçti. Satır kapsamı çekirdekte %95,0 ve uygulama modelinde %87,8. SwiftUI penceresi ayrıca elle denenmeli. [Ortam ve kapsam](Validation.md) · [H.264 denemesi](Development.md#kalıcı-indeks-ve-hareketli-medya)
+- Temiz yerel derlemede 65 test geçti. Satır kapsamı çekirdekte %95,2 ve uygulama modelinde %89,2. SwiftUI penceresi ayrıca elle denenmeli. [Ortam ve kapsam](Validation.md) · [H.264 denemesi](Development.md#kalıcı-indeks-ve-hareketli-medya)
 - Kalıcı indeksle 1.000 sentetik JPEG iki ayrı süreçte tarandı. İlk tarama 252,7 ms, ikinci tarama 164,8 ms sürdü. Her iki çalışmada aynı sayıda grup ve sıfır sorun görüldü. Bu süreler yerel disk ve çekirdek için geçerlidir.
 
 ## Son değişiklikler
+
+- **Temizlik turları.** Elle kilitler, hatalı işlemlerin ayrılması, toplu işaret temizleme, benzer gruplar için yazılı silme onayı ve başarılı boyut özeti eklendi. [Yerel testler](Validation.md) geçici dosyalar kullandı.
 
 - **Hareketli medya.** [Salt okunur karşılaştırmada](Validation.md) %90 eşiğinde kontrollü hareketli örneklerde 48 kaçırma 36’ya indi. Gerçek grup üyelikleri aynı kaldı. **Otomatik İşaretle** hareketli gruplarda da tek kopya koruyor. Ses ve ara kareler hâlâ kontrol edilmeli.
 

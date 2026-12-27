@@ -87,6 +87,9 @@ Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi
 
 ## Yerel arayüz denemesi
 
+- Yalnızca geçici kopyalar kullan. Küçük kopyayı kilitle, otomatik işaretle ve tüm işaretleri temizle. Kilidin eşik değişiminde ve yeniden taramada kaldığını denetle. Sürüklerken taşıma ve silme kapalı olmalı.
+- Birebir ve benzer dosyaları birlikte seç. Silme listesindeki yolları, sayıları ve boyutu kontrol et. Boş ve hatalı metinle onay kapalı kalmalı. SİL yaz, ardından Vazgeç ile çık. İkinci açılışta metin boş olmalı.
+
 - Geçici bir kökte gerçek bir PNG/JPEG, onun yeniden adlandırılmış kopyaları ve farklı boyutta bir fotoğraf kullan. Kopyalardan birini alt klasöre koy.
 - Seçiciden kökü ekle, eşiği %100’e getir ve tara. Yalnızca beklenen dosyaların aynı grupta belirdiğini gör. Sağ paneli ve `Space` ile Quick Look’u dene.
 - İşaret varken **Hazır eşikler** menüsünden %88 ve %86 seçeneklerini sırayla dene. Kaydırıcı, sonuçlar ve kaydedilen eşik uyumlu olmalı. Değer değişince işaretler temizlenmeli.

@@ -66,7 +66,9 @@
 
 ## İnceleme ve güvenilirlik
 
-Liste satırlarının kimliği dosya URL’sidir. İnceleme seçimi, işaretleme durumu ve önizleme birbirinden ayrıdır. Tam grubun işaretlenmesi istenirse görüntü sırasındaki ilk işaretsiz öğe korunur. **Otomatik İşaretle** benzer fotoğraf ve hareketli medya gruplarında önce piksel sayısına, ardından tanınan RAW/kayıpsız biçimlere, bit derinliğine ve değiştirilme zamanına bakar. Birebir grupta değiştirilme zamanı kullanılır. İşaretleme sırasında ağdan yeni bilgi okunmaz. **Bu Kopyayı Koru** yalnızca ilgili grubun işaretlerini düzenler.
+Liste satırlarının kimliği dosya URL’sidir. İnceleme seçimi, işaretleme durumu ve önizleme birbirinden ayrıdır. Tam grubun işaretlenmesi istenirse görüntü sırasındaki ilk işaretsiz öğe korunur. **Otomatik İşaretle** benzer fotoğraf ve hareketli medya gruplarında önce piksel sayısına, ardından tanınan RAW/kayıpsız biçimlere, bit derinliğine ve değiştirilme zamanına bakar. Birebir grupta değiştirilme zamanı kullanılır. İşaretleme sırasında ağdan yeni bilgi okunmaz. `ReviewMarks.locked` elle korunan yolları otomatik tercihlerden ayrı tutar. Yeniden gruplamada kilitler aktarılır. Kaynaklar değiştiğinde yalnızca kapsamda kalan kilitler tutulur.
+
+`SweepModel` sürükleme sırasında işlem girişlerini kapatır. `DeletionPlan` onay anında inceleme kimliği, eşik ve hedef kümesiyle doğrulanır. Benzer gruplardaki tüm hedefler ek onay gerektirir. İşlem başlangıcında işaretler tüketilir. `failedTargets` tamamlanmamış hedefleri aynı taramanın otomatik seçiminden çıkarır. Başarılı işlem baytları sonuçlar yenilenmeden önce mevcut dosyalardan hesaplanır.
 
 Sağ panel öznitelikleri istek üzerine arka planda okur. Okunan dosyanın anlık kimliği tarama kaydıyla karşılaştırılır. Başarılı bilgiler birebir grupta özet ve medya türüne göre, benzer grupta dosya URL’sine göre yeniden kullanılır. Dosya değiştirilme zamanı her kopya için kendi dosya sisteminden gelir.
 

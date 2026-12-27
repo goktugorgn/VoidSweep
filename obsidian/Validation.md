@@ -2,6 +2,15 @@
 
 [Dashboard](Dashboard.md) · [Tekrar etme adımları](Development.md)
 
+## Temizlik turları · 0.4.0 build 6
+
+`e409c6a` tabanındaki yerel değişiklikler macOS 27.3.1 arm64 ve Swift 6.4.4 ile temiz derlemede sınandı. 65 test geçti. Satır kapsamı çekirdekte %95,2 ve uygulama modelinde %89,2. Release paketinin imzası, Info.plist, lisans, çalıştırılabilir dosyası ve simgesi kontrol edildi. Önceki commit’in [test](https://github.com/goktugorgn/VoidSweep/actions/runs/52122134952) ve [CodeQL](https://github.com/goktugorgn/VoidSweep/actions/runs/52122134570) koşuları geçti. Bu ölçüm yeni yerel sürüme aittir.
+
+- Sentetik dosyalar ve geçici bir çöp klasörüyle kısmi taşıma, aynı hedefte izin hatası, tekrar deneme, eşik değişimi, geri alma, kalıcı silme ve yeniden tarama aynı oturumda geçti. Gerçek NAS kullanılmadı.
+- Elle kilitlenen düşük çözünürlüklü kopya, birden çok kilit, toplu temizleme, kaynak değişimi, sürükleme sırasında işlem engeli ve eski onayın reddi doğrulandı.
+- Değiştirilmiş hedef silinmedi. Karma seçimde boş onay işlemi başlatmadı. Yazılı onaydan sonra eşlikçisi olan dosya korundu. Yalnızca başarıyla silinen 2 bayt sayıldı.
+- Geçici proje kopyasında SwiftUI silme penceresi hareketli medya seçimiyle `NSHostingView` içinde 490 × 481 punto ölçüldü. Yerleşim belirsizliği saptanmadı. Bu ayrı deneme test kapsamına dahil değil. Pencere elle tıklanmadı.
+
 ## Hareketli medya ve otomatik işaretleme · 0.4.0 build 6
 
 `39624c4` tabanındaki yerel değişiklikler macOS 27.3.1 arm64 ve Swift 6.4.4 ile sınandı. Önceki commit’in [macOS testleri](https://github.com/goktugorgn/VoidSweep/actions/runs/52120730801) ve [CodeQL denetimleri](https://github.com/goktugorgn/VoidSweep/actions/runs/52120731609) geçmişti. Yeni sürümün temiz yerel derlemesinde 61 test geçti. Çekirdek satır kapsamı %95,0 ve model kapsamı %87,8. SwiftUI elle denenmedi. Release paketinin imzası, Info.plist, simge, lisans ve çalıştırılabilir dosyası doğrulandı.

@@ -10,7 +10,7 @@ struct SweepWindow: View {
     @ViewState private var quickLookURL: URL?
     @ViewState private var showsIssues = false
     @ViewState private var showsCleanup = false
-    @ViewState private var showsPermanentDelete = false
+    @ViewState private var deletionPlan: DeletionPlan?
     @ViewState private var showsHistory = false
     @ViewState private var showsCleanupIssues = false
     @AppStorage("nasCleanupDestination") private var nasDestination = NASCleanupDestination.shareRecycle
@@ -73,14 +73,8 @@ struct SweepWindow: View {
         .sheet(isPresented: $showsCleanup) {
             cleanupConfirmation
         }
-        .alert("İşaretli \(model.review.marked.count.formatted()) dosya kalıcı olarak silinsin mi?",
-               isPresented: $showsPermanentDelete) {
-            Button("Vazgeç", role: .cancel) {}
-            Button("Kalıcı Olarak Sil", role: .destructive) {
-                model.deleteMarkedPermanently()
-            }
-        } message: {
-            Text("Dosyalar Mac veya NAS çöp kutusuna taşınmadan silinecek. Bu işlem geri alınamaz. Benzer dosyalar farklı görüntüler veya sesler içerebilir.")
+        .sheet(item: $deletionPlan) { plan in
+            PermanentDeleteConfirmation(plan: plan, model: model)
         }
         .sheet(isPresented: $showsHistory) {
             cleanupHistory
@@ -201,11 +195,17 @@ struct SweepWindow: View {
                 Text(percentage(100))
             }
             .font(.caption.monospacedDigit())
-            Text(model.displayedThreshold == 100
-                 ? "Yalnızca birebir eşleşmeler"
-                 : "Fotoğraflar, hareketli GIF ve WebP dosyaları ile videolar görsel olarak karşılaştırılır.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Group {
+                if model.displayedThreshold != model.similarityThreshold {
+                    Text("Sonuçlar hâlâ \(percentage(model.similarityThreshold)) eşiğinde. Bırakınca işaretler temizlenir.")
+                } else if model.displayedThreshold == 100 {
+                    Text("Yalnızca birebir eşleşmeler")
+                } else {
+                    Text("Fotoğraflar, hareketli GIF ve WebP dosyaları ile videolar görsel olarak karşılaştırılır.")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -329,8 +329,10 @@ struct SweepWindow: View {
                     model.unmarkSelection()
                 }
                 if selection.count == 1, let url = selection.first {
-                    Button("Bu Kopyayı Koru", systemImage: "checkmark.shield") {
-                        model.preserve(url)
+                    if model.review.locked.contains(url) {
+                        Button("Kilidi Kaldır", systemImage: "lock.open") { model.unlock(url) }
+                    } else {
+                        Button("Bu Kopyayı Koru", systemImage: "lock") { model.preserve(url) }
                     }
                     Button("Finder’da Göster", systemImage: "arrow.up.forward.app") {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -383,6 +385,11 @@ struct SweepWindow: View {
                     .foregroundStyle(.tint)
                     .help("Kaldırmak üzere işaretli")
                     .accessibilityLabel("Kaldırmak üzere işaretli")
+            } else if model.review.locked.contains(file.id) {
+                Image(systemName: "lock.fill")
+                    .foregroundStyle(.green)
+                    .help("Elle kilitli. Otomatik işaretleme bu dosyayı atlar.")
+                    .accessibilityLabel("Kilitli kopya")
             } else if model.review.isKeeper(file.id) {
                 Image(systemName: "checkmark.shield.fill")
                     .foregroundStyle(.green)
@@ -423,27 +430,32 @@ struct SweepWindow: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !report.groups.isEmpty {
-                HStack(spacing: 10) {
-                    Button("Otomatik İşaretle", systemImage: "wand.and.stars", action: model.markAutomatically)
-                        .help("Benzer gruplarda çözünürlüğü, birebir kopyalarda tarihi önceliklendirir. Her grupta bir kopyayı koruyup diğerlerini işaretler.")
-                        .disabled(model.isBusy)
-                    if model.canUndoAutomaticMarks {
-                        Button("İşaretlemeyi Geri Al", action: model.undoAutomaticMarks)
-                            .buttonStyle(.borderless)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { automaticActions }
+                    VStack(alignment: .leading) { automaticActions }
                 }
                 HStack {
-                    Group {
-                        Button("Seçileni İşaretle", systemImage: "checkmark.circle", action: model.markSelection)
-                            .keyboardShortcut("m", modifiers: [.command, .shift])
-                        Button("İşareti Kaldır", action: model.unmarkSelection)
+                    Button("Seçileni İşaretle", systemImage: "checkmark.circle", action: model.markSelection)
+                        .keyboardShortcut("m", modifiers: [.command, .shift])
+                    Button("İşareti Kaldır", action: model.unmarkSelection)
+                }
+                .disabled(model.selection.isEmpty || model.isBusy)
+                HStack {
+                    Button("Tüm İşaretleri Temizle", action: model.clearMarks)
+                        .buttonStyle(.borderless)
+                        .disabled(!model.canMove)
+                        .help("Kilitli kopyalar korunur.")
+                    Spacer()
+                    if !model.review.locked.isEmpty {
+                        Label("\(model.review.locked.count) kilitli", systemImage: "lock.fill")
+                            .font(.caption)
+                            .help("Görünmeyen gruplardaki kilitler dahil. Kilidi önizlemeden kaldırabilirsin.")
                     }
-                    .disabled(model.selection.isEmpty || model.isBusy)
                 }
                 HStack {
                     Button("Kalıcı Olarak Sil…", role: .destructive) {
                         quickLookURL = nil
-                        showsPermanentDelete = true
+                        deletionPlan = model.deletionPlan()
                     }
                     .disabled(!model.canMove)
                     Spacer(minLength: 4)
@@ -458,6 +470,17 @@ struct SweepWindow: View {
         }
         .padding(12)
         .background(.bar)
+    }
+
+    @ViewBuilder
+    private var automaticActions: some View {
+        Button("Otomatik İşaretle", systemImage: "wand.and.stars", action: model.markAutomatically)
+            .help("Kilitli dosyalar korunur. Diğer gruplarda çözünürlük veya birebir kopyalarda tarih önceliklidir.")
+            .disabled(model.isBusy)
+        if model.canUndoAutomaticMarks {
+            Button("İşaretlemeyi Geri Al", action: model.undoAutomaticMarks)
+                .buttonStyle(.borderless)
+        }
     }
 
     private var inspector: some View {
@@ -662,4 +685,60 @@ private func percentage(_ value: Int) -> String {
 
 private func formattedBytes(_ byteCount: Int64) -> String {
     byteCount.formatted(.byteCount(style: .file))
+}
+
+private struct PermanentDeleteConfirmation: View {
+    let plan: DeletionPlan
+    let model: SweepModel
+    @Environment(\.dismiss) private var dismiss
+    @ViewState private var confirmation = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Kalıcı silmeyi onayla", systemImage: "exclamationmark.triangle.fill")
+                .font(.title2.bold())
+                .foregroundStyle(.red)
+            Text("\(plan.files.count.formatted()) dosya · \(formattedBytes(plan.bytes)) · Eşik \(percentage(plan.threshold))")
+                .font(.headline)
+            Text("Birebir gruplardan \(plan.exactCount) · Benzer gruplardan \(plan.similarCount)")
+            Text("Dosyalar çöp kutusuna taşınmadan silinecek. Bu işlem geri alınamaz.")
+            List(plan.files) { file in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(file.name).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Text(plan.similar.contains(file.id) ? "Benzer" : "Birebir")
+                            .font(.caption.weight(.semibold))
+                    }
+                    Text(file.url.deletingLastPathComponent().path(percentEncoded: false))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                .help(file.url.path)
+            }
+            .frame(height: 160)
+            if plan.similarCount > 0 {
+                Text("Benzer dosyalar farklı içerikler barındırabilir. Korumak istediğin dosyaların listede olmadığını kontrol et.")
+                if plan.motionCount > 0 {
+                    Text("\(plan.motionCount) hareketli dosyada yalnızca beş kare karşılaştırıldı. Ses ve ara sahneler farklı olabilir.")
+                }
+                TextField("Onaylamak için SİL yaz", text: $confirmation)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+            }
+            HStack {
+                Button("Vazgeç", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                Button("Kalıcı Olarak Sil", role: .destructive) {
+                    model.deleteMarkedPermanently(plan, confirmation: confirmation)
+                    dismiss()
+                }
+                .disabled(!model.canMove || !plan.accepts(confirmation))
+            }
+        }
+        .padding(22)
+        .frame(width: 490)
+        .fixedSize(horizontal: false, vertical: true)
+    }
 }

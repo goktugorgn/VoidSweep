@@ -38,16 +38,21 @@ struct MediaInspector: View {
                 Text(matchExplanation)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if model.review.isKeeper(file.id) {
-                    Label("Bu kopya korunacak", systemImage: "checkmark.shield")
-                        .font(.callout.weight(.medium))
+                if model.review.locked.contains(file.id) {
+                    Label("Kopya kilitli", systemImage: "lock.fill")
                         .foregroundStyle(.green)
+                    Button("Kilidi Kaldır") { model.unlock(file.id) }
+                        .disabled(model.isBusy)
                 } else {
-                    Button("Bu Kopyayı Koru", systemImage: "checkmark.shield") {
+                    if model.review.isKeeper(file.id) {
+                        Label("Bu kopya korunacak", systemImage: "checkmark.shield")
+                            .foregroundStyle(.green)
+                    }
+                    Button("Bu Kopyayı Koru", systemImage: "lock") {
                         model.preserve(file.id)
                     }
                     .disabled(model.isBusy)
-                    .help("Bu gruptaki diğer kopyaları kaldırılmak üzere işaretler")
+                    .help("Bu kopyayı kilitler ve gruptaki diğer kilitsiz kopyaları işaretler.")
                 }
                 Button("Finder’da Göster", systemImage: "arrow.up.forward.app") {
                     NSWorkspace.shared.activateFileViewerSelecting([file.url])

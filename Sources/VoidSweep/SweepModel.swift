@@ -19,6 +19,9 @@ final class SweepModel {
     private(set) var isCancelling = false
     private(set) var similarityThreshold = SimilarityPreset.standard.rawValue
     private var pendingThreshold: Int?
+    private var failedTargets: Set<URL> = []
+    private var reviewID = UUID()
+    private(set) var completedBytes: Int64 = 0
     var displayedThreshold: Int { pendingThreshold ?? similarityThreshold }
     private(set) var isRefining = false
     private(set) var similarityProgress: PhotoSimilarityIndex.Progress?
@@ -70,7 +73,7 @@ final class SweepModel {
         return filesByID[id]
     }
 
-    var isBusy: Bool { isScanning || isRefining || cleanupActivity != nil }
+    var isBusy: Bool { pendingThreshold != nil || isScanning || isRefining || cleanupActivity != nil }
     var canAdjustSimilarity: Bool { !isScanning && cleanupActivity == nil }
     var canStart: Bool { !sources.isEmpty && !isBusy }
     var canMove: Bool { !review.marked.isEmpty && !isBusy }
@@ -204,17 +207,18 @@ final class SweepModel {
         guard canAdjustSimilarity else { return }
         let threshold = min(100, max(10, value))
         guard threshold != similarityThreshold else { return }
+        resetCleanupFeedback()
         similarityThreshold = threshold
         if scanReport != nil && !previousSources.isEmpty {
             defaults.set(threshold, forKey: "lastScanThreshold")
         }
         status = review.marked.isEmpty ? nil : "Eşik değişti ve işaretler temizlendi."
-        review = ReviewMarks(groups: [])
+        review.clearMarks()
         reviewBeforeAutomaticMarks = nil
         updateGroups()
     }
 
-    private func updateGroups(keepingReview: Bool = false) {
+    private func updateGroups() {
         groupingWorker?.cancel()
         groupingWorker = nil
         groupingRequest = nil
@@ -224,7 +228,7 @@ final class SweepModel {
 
         if threshold == 100 {
             stopRefinement()
-            show(scanReport.excluding(removed), keepingReview: keepingReview)
+            show(scanReport.excluding(removed))
         } else if let similarityIndex {
             isRefining = true
             let request = UUID()
@@ -239,7 +243,7 @@ final class SweepModel {
                 guard self.groupingRequest == request else { return }
                 self.stopRefinement()
                 switch outcome {
-                case .success(let report): self.show(report, keepingReview: keepingReview)
+                case .success(let report): self.show(report)
                 case .failure(let error): self.showExactAfterSimilarityError(error)
                 }
             }
@@ -296,17 +300,44 @@ final class SweepModel {
         if let scanReport { show(scanReport.excluding(removedFromScan)) }
     }
 
+    private func resetCleanupFeedback() {
+        cleanupStatus = nil
+        cleanupIssues = []
+        completedBytes = 0
+        reviewID = UUID()
+    }
+
+    func clearMarks() {
+        guard !isBusy else { return }
+        resetCleanupFeedback()
+        review.clearMarks()
+        reviewBeforeAutomaticMarks = nil
+        status = "Kaldırma işaretleri temizlendi."
+    }
+
+    func unlock(_ id: URL) {
+        guard !isBusy else { return }
+        resetCleanupFeedback()
+        reviewBeforeAutomaticMarks = nil
+        review.unlock(id)
+        status = "Kilit kaldırıldı. Dosya işaretlenmedi."
+    }
+
     func markSelection() {
         guard !isBusy else { return }
+        resetCleanupFeedback()
         reviewBeforeAutomaticMarks = nil
         let keptCount = review.mark(selection)
-        status = keptCount > 0
-            ? "Her grupta en az bir dosya işaretsiz bırakıldı."
-            : nil
+        if !selection.isDisjoint(with: review.locked) {
+            status = "Kilitli dosyalar işaretlenmedi."
+        } else {
+            status = keptCount > 0 ? "Her grupta en az bir dosya işaretsiz bırakıldı." : nil
+        }
     }
 
     func unmarkSelection() {
         guard !isBusy else { return }
+        resetCleanupFeedback()
         reviewBeforeAutomaticMarks = nil
         review.unmark(selection)
         status = nil
@@ -314,8 +345,10 @@ final class SweepModel {
 
     func markAutomatically() {
         guard !isBusy, let report, !report.groups.isEmpty else { return }
+        resetCleanupFeedback()
         let previous = review
         review.markAutomatically()
+        review.unmark(failedTargets)
         if previous.marked != review.marked {
             reviewBeforeAutomaticMarks = previous
         }
@@ -323,23 +356,27 @@ final class SweepModel {
             if case .motion = group.match { return true }
             return false
         }
-        status = hasMotion
-            ? "Her grupta bir kopya korundu. Taşımadan önce sesi ve diğer sahneleri kontrol edin."
-            : "Her grupta öncelikli kopya korundu."
+        var message = "Her grupta en az bir kopya korundu."
+        if !failedTargets.isEmpty { message += " Önceki işlemde hata veren dosyalar atlandı." }
+        if hasMotion { message += " Sesi ve ara sahneleri kontrol edin." }
+        status = message
     }
 
     func undoAutomaticMarks() {
         guard !isBusy, let previous = reviewBeforeAutomaticMarks else { return }
+        resetCleanupFeedback()
         review = previous
         reviewBeforeAutomaticMarks = nil
         status = "Otomatik işaretleme geri alındı."
     }
 
     func preserve(_ id: URL) {
-        guard !isBusy else { return }
+        guard !isBusy, let group = review.group(for: id) else { return }
+        resetCleanupFeedback()
         reviewBeforeAutomaticMarks = nil
         review.preserve(id)
-        status = nil
+        review.unmark(failedTargets.intersection(group.files.map(\.id)))
+        status = "Kopya kilitlendi. Otomatik işaretleme bu dosyayı atlayacak."
     }
 
     func moveMarked(to destination: NASCleanupDestination) {
@@ -353,8 +390,14 @@ final class SweepModel {
         }
     }
 
-    func deleteMarkedPermanently() {
-        guard canMove, let report else { return }
+    func deletionPlan() -> DeletionPlan? {
+        guard canMove, let report else { return nil }
+        return DeletionPlan(id: reviewID, threshold: similarityThreshold, groups: report.groups, marked: review.marked)
+    }
+
+    func deleteMarkedPermanently(_ plan: DeletionPlan, confirmation: String) {
+        guard canMove, let report, plan.id == reviewID, plan.accepts(confirmation),
+              plan.threshold == similarityThreshold, plan.marked == review.marked else { return }
         let marked = review.marked
         let recycleFolder = recycleFolder
         runCleanup(.deleting) { cleanup in
@@ -390,15 +433,21 @@ final class SweepModel {
         _ activity: CleanupActivity,
         operation: @escaping (CleanupService) async throws -> CleanupResult
     ) {
+        let attempted: Set<URL> = activity == .undoing ? [] : review.marked
         cleanupActivity = activity
-        cleanupStatus = nil
-        cleanupIssues = []
+        resetCleanupFeedback()
+        status = nil
+        review.clearMarks()
+        reviewBeforeAutomaticMarks = nil
         Task { @MainActor in
             defer { cleanupActivity = nil }
             do {
                 let result = try await operation(cleanup)
+                failedTargets.formUnion(attempted.subtracting(result.completed))
+                if activity != .undoing { failedTargets.subtract(result.completed) }
                 applyCleanup(result, activity: activity)
             } catch {
+                failedTargets.formUnion(attempted)
                 cleanupStatus = error.localizedDescription
             }
             await loadHistory()
@@ -406,6 +455,9 @@ final class SweepModel {
     }
 
     private func applyCleanup(_ result: CleanupResult, activity: CleanupActivity) {
+        if activity != .undoing {
+            completedBytes = result.completed.reduce(Int64(0)) { $0 + (filesByID[$1]?.byteCount ?? 0) }
+        }
         let previousScan = activity == .undoing && !scanBatches.contains(result.batchID)
         let needsRescan = previousScan && scanReport != nil && !result.completed.isEmpty
         if !previousScan && !result.completed.isEmpty {
@@ -418,7 +470,7 @@ final class SweepModel {
                 scanReport = scanReport?.refreshingFiles(from: result)
                 similarityIndex?.refreshRestoredFiles(from: result)
             }
-            updateGroups(keepingReview: true)
+            updateGroups()
         }
         cleanupIssues = result.issues
         let count = result.completed.count.formatted()
@@ -429,7 +481,13 @@ final class SweepModel {
         }
         let failure = cleanupIssues.isEmpty ? "" : " · \(cleanupIssues.count.formatted()) sorun"
         let rescan = needsRescan ? " · Sonuçları güncellemek için yeniden tara" : ""
-        cleanupStatus = "\(count) dosya \(action)\(failure)\(rescan)"
+        let size = completedBytes.formatted(.byteCount(style: .file))
+        let amount = switch activity {
+        case .deleting where !result.completed.isEmpty: " · Tahmini kazanım \(size)"
+        case .moving where !result.completed.isEmpty: " · \(size) hâlâ diskte"
+        default: ""
+        }
+        cleanupStatus = "\(count) dosya \(action)\(amount)\(failure)\(rescan)"
     }
 
     func addSources(_ urls: [URL]) {
@@ -441,12 +499,11 @@ final class SweepModel {
         clearResults()
     }
 
-    private func show(_ report: ScanReport, keepingReview: Bool = false) {
-        let previousMarks = keepingReview ? review.marked : []
+    private func show(_ report: ScanReport) {
+        reviewID = UUID()
         self.report = report
         reviewBeforeAutomaticMarks = nil
-        review = ReviewMarks(groups: report.groups)
-        review.mark(previousMarks)
+        review = ReviewMarks(groups: report.groups, locked: review.locked)
         let files = report.groups.flatMap(\.files)
         filesByID = Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0) })
         resultOrder = Dictionary(uniqueKeysWithValues: files.enumerated().map { ($0.element.id, $0.offset) })
@@ -455,6 +512,9 @@ final class SweepModel {
     }
 
     private func clearResults() {
+        resetCleanupFeedback()
+        failedTargets = []
+        pendingThreshold = nil
         stopRefinement()
         similarityIndex = nil
         report = nil
@@ -462,11 +522,12 @@ final class SweepModel {
         removedFromScan = []
         scanBatches = []
         status = nil
-        cleanupStatus = nil
-        cleanupIssues = []
         detailsCache = [:]
         reviewBeforeAutomaticMarks = nil
-        review = ReviewMarks(groups: [])
+        let remainingLocks = review.locked.filter { file in
+            sources.contains { root in file.path.hasPrefix(root.path == "/" ? "/" : root.path + "/") }
+        }
+        review = ReviewMarks(groups: [], locked: remainingLocks)
         selection = []
         filesByID = [:]
         resultOrder = [:]
@@ -489,5 +550,45 @@ enum CleanupActivity {
         case .deleting: "Dosyalar kalıcı olarak siliniyor…"
         case .undoing: "Dosyalar geri alınıyor…"
         }
+    }
+}
+
+/// Snapshot of the reviewed selection. A new round invalidates any open confirmation.
+struct DeletionPlan: Identifiable {
+    let id: UUID
+    let threshold: Int
+    let marked: Set<URL>
+    let files: [MediaFile]
+    let similar: Set<URL>
+    var similarCount: Int { similar.count }
+    let motionCount: Int
+    let bytes: Int64
+    var exactCount: Int { files.count - similarCount }
+
+    fileprivate init(id: UUID, threshold: Int, groups: [DuplicateGroup], marked: Set<URL>) {
+        self.id = id
+        self.threshold = threshold
+        self.marked = marked
+        var files: [MediaFile] = []
+        var similar: Set<URL> = []
+        var motion = 0
+        for group in groups {
+            for file in group.files where marked.contains(file.id) {
+                files.append(file)
+                if group.match != .exact { similar.insert(file.id) }
+                if case .motion = group.match { motion += 1 }
+            }
+        }
+        self.files = files
+        self.similar = similar
+        motionCount = motion
+        bytes = files.reduce(0) { $0 + $1.byteCount }
+    }
+
+    func accepts(_ input: String) -> Bool {
+        guard !files.isEmpty, files.count == marked.count else { return false }
+        return similarCount == 0 || ["SİL", "SIL"].contains(
+            input.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        )
     }
 }

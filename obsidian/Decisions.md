@@ -2,9 +2,15 @@
 
 [Dashboard](Dashboard.md) · Güncel davranış için [Ürün](Product.md) ve [Mimari](Architecture.md)
 
+## Temizlik turlarında açık seçim
+
+Elle konulan kilit otomatik kaliteden önce gelir. Kilit bir oturumdaki dosya yoluna aittir. Yeniden gruplama birden fazla kilidi aynı gruba getirirse hiçbiri kaldırılmaz. Taşıma hatası kalıcı silme için hazır seçim bırakmamalıdır. İşlem başladığında işaretleri tüketiriz. Tekrar denemek için yeniden işaretleme gerekir.
+
+Silme onayı gerçek grup türüne bağlıdır. Düşük eşikte de yalnızca birebir gruplar seçilmiş olabilir. Karma gruplarda yanlış silmeyi azaltmak için yazılı onay ve dosya listesi kullanılır. Diskte boşalan alanı başka süreçler ve dosya sistemi de etkilediğinden başarılı silmelerin boyutunu tahmin olarak gösteririz.
+
 ## Hareketli medya puanı ve otomatik işaretleme
 
-Kullanıcının güncel tercihiyle **Otomatik İşaretle** tüm gruplara uygulanır. Benzer gruplarda referans seçimindeki kalite sırası kullanılır. Tek kopya korunur. Ses ve diğer sahneler karşılaştırılmadığı için uyarı, işaretlemeyi geri alma ve ayrı işlem onayı korunur.
+Kullanıcının güncel tercihiyle **Otomatik İşaretle** tüm gruplara uygulanır. Benzer gruplarda referans seçimindeki kalite sırası kullanılır. Elle kilitlenmiş kopyalar önceliklidir. Ses ve diğer sahneler karşılaştırılmadığı için uyarı, işaretlemeyi geri alma ve ayrı işlem onayı korunur.
 
 Sıkıştırma kaynaklı iz farkları için beş karenin tümünde renk ve oran yakınlığı aranır. Ham puanı çok düşük veya tek bir örnekte bile bu sınırları aşan adaylara ek puan verilmez. %91 ve üzeri aynı kalır. Karşılaştırma taramada kaydedilen aynı verileri kullandığından mevcut indeks kayıtları geçerlidir.
 

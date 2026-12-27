@@ -43,8 +43,10 @@ Her taramada klasörler tekrar listelenir. NFS dahil tüm kaynaklarda Synology�
 
 1. **Klasör Ekle** ile bir veya birden çok kaynak seç, ardından **Tara**. Ayrı klasörlerdeki kopyalar aynı grupta buluşabilir.
 2. Bir satırı seçerek teknik bilgileri aç. Gömülü veriler varsa fotoğrafta çekim tarihi ve kamera, videoda süre, kare hızı ve kodek de görünür. <kbd>Space</kbd> Quick Look’u açar. <kbd>Shift</kbd> aralık seçer, <kbd>⌘</kbd> tek tek satır ekler.
-3. **Otomatik İşaretle** her grupta bir kopyayı korur ve diğerlerini işaretler. Hareketli içeriklerde taşıma öncesinde sesi ve ara sahneleri Quick Look ile kontrol et. Bir grubun kararını **Bu Kopyayı Koru** ile değiştirebilirsin. Dosya taşıma ancak **İşaretlileri Taşı** penceresinde **Taşı** dediğinde başlar.
-4. **Kalıcı Olarak Sil…** ile yalnızca işaretli dosyaları doğrudan silebilirsin. Onaydan sonra Mac ve NAS çöp kutuları atlanır. **Bu işlem geri alınamaz.** Benzer gruplarda farklı kareler ve sesler bulunabileceğinden silmeden önce korunacak dosyaları kontrol et.
+3. **Otomatik İşaretle** her grupta en az bir kopyayı korur. **Bu Kopyayı Koru** dosyayı kilitler. Kilitler eşik değişiminde ve aynı klasörleri yeniden tararken kalır. **Tüm İşaretleri Temizle** kaldırma işaretlerini sıfırlar. Kilidi önizlemeden açabilirsin. Hareketli içeriklerde taşıma öncesinde sesi ve ara sahneleri Quick Look ile kontrol et. Bir grubun kararını **Bu Kopyayı Koru** ile değiştirebilirsin. Dosya taşıma ancak **İşaretlileri Taşı** penceresinde **Taşı** dediğinde başlar.
+4. **Kalıcı Olarak Sil…** ile yalnızca işaretli dosyaları doğrudan silebilirsin. Listede isimleri, klasörleri, toplam boyutu ve eşleşme türlerini kontrol et. Benzer gruptan en az bir dosya varsa **SİL** yazman gerekir. Onaydan sonra Mac ve NAS çöp kutuları atlanır. **Bu işlem geri alınamaz.** Benzer gruplarda farklı kareler ve sesler bulunabileceğinden silmeden önce korunacak dosyaları kontrol et.
+
+Her işlem başlarken işaretler temizlenir. Hata veren dosyaları aynı taramada otomatik işaretleme atlar. Sorunu giderip elle işaretleyebilir veya yeniden tarayabilirsin. Çöp kutusuna taşıma yer açmaz. Kalıcı silmede gösterilen tahmin, başarıyla silinen dosyaların boyutları toplamıdır.
 
 ## NAS ve geri alma
 
