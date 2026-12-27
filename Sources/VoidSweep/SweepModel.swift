@@ -319,11 +319,13 @@ final class SweepModel {
         if previous.marked != review.marked {
             reviewBeforeAutomaticMarks = previous
         }
-        let manual = report.groups.contains { group in
+        let hasMotion = report.groups.contains { group in
             if case .motion = group.match { return true }
             return false
         }
-        status = manual ? "Benzer hareketli medya grupları elle incelemeye bırakıldı." : "Her grupta öncelikli kopya korundu."
+        status = hasMotion
+            ? "Her grupta bir kopya korundu. Taşımadan önce sesi ve diğer sahneleri kontrol edin."
+            : "Her grupta öncelikli kopya korundu."
     }
 
     func undoAutomaticMarks() {

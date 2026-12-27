@@ -16,6 +16,16 @@ struct MediaFingerprint: Codable, Sendable {
             && frames.allSatisfy(\.isValid) && (duration.map { $0 > 0 && $0.isFinite } ?? true)
     }
 
+    private static let recoveryLimit = 90
+    private static let recoveryFloor = 76
+    private static let recoveryPoints = 10
+
+    static func motionRadius(at threshold: Int) -> Int {
+        let minimum = threshold > recoveryLimit ? threshold
+            : min(threshold, max(recoveryFloor, threshold - recoveryPoints))
+        return PhotoFingerprint.maximumHashDistance(at: minimum)
+    }
+
     func score(comparedTo other: Self) -> Int {
         guard frames.count == other.frames.count else { return 0 }
         if let duration, let second = other.duration {
@@ -25,7 +35,12 @@ struct MediaFingerprint: Codable, Sendable {
         for i in frames.indices {
             score = min(score, frames[i].score(comparedTo: other.frames[i]))
         }
-        return score
+        // Compression can flip DCT bits. Require corroboration at every sample,
+        // including the weakest frame, and leave strict thresholds unchanged.
+        guard isMotion, (Self.recoveryFloor..<Self.recoveryLimit).contains(score),
+              frames.indices.allSatisfy({ frames[$0].hasCloseColorGrid(to: other.frames[$0]) })
+        else { return score }
+        return min(Self.recoveryLimit, score + Self.recoveryPoints)
     }
 
     static func read(_ file: MediaFile) async throws -> Self {

@@ -21,7 +21,7 @@ private func writeGIF(_ url: URL, shades: [UInt8], delay: Double = 0.2) throws {
     try #require(CGImageDestinationFinalize(writer))
 }
 
-@Test func motionMatchesGIFAndMP4ButPreservesExactCopiesAndRequiresManualReview() async throws {
+@Test func motionAutoMarksLowerResolutionGIFAndOneOfTwoIdenticalVideos() async throws {
     let fixture = try ScanFixture()
     defer { fixture.cleanUp() }
     let root = try fixture.directory("media")
@@ -48,10 +48,14 @@ private func writeGIF(_ url: URL, shades: [UInt8], delay: Double = 0.2) throws {
     #expect(Set(group.files.map(\.id)) == [gif, mp4, copy])
     var review = ReviewMarks(groups: report.groups)
     review.markAutomatically()
-    #expect(review.marked.isEmpty)
-    review.mark([gif])
+    #expect(review.marked.count == 2)
+    #expect(review.marked.contains(gif))
+    let keeper = try #require([mp4, copy].first { review.isKeeper($0) })
+    review.preserve(gif)
+    #expect(review.isKeeper(gif))
     review.markAutomatically()
-    #expect(review.marked == [gif])
+    #expect(review.isKeeper(keeper))
+    #expect(review.marked.count == 2)
     #expect(review.mark([mp4, copy]) == 1)
     let again = try await scanner.scan(roots: [root])
     let reused = try await PhotoSimilarityIndex(report: again)
@@ -126,7 +130,9 @@ private func writeGIF(_ url: URL, shades: [UInt8], delay: Double = 0.2) throws {
     #expect(Set(photo.files.map(\.url)) == [still, single])
     var review = ReviewMarks(groups: result.groups)
     review.markAutomatically()
-    #expect(review.marked.isDisjoint(with: [gif, video, animation]))
+    #expect(review.marked.intersection([gif, video, animation]).count == 2)
+    #expect(review.isKeeper(motion.files[0].url))
+    #expect(review.marked.count == 3)
     let again = try await scanner.scan(roots: [root])
     let loaded = try await PhotoSimilarityIndex(report: again)
     #expect(loaded.reusedVisuals == 5)
@@ -146,4 +152,38 @@ private func writeGIF(_ url: URL, shades: [UInt8], delay: Double = 0.2) throws {
     let scores = fingerprint.frames.map { $0.score(comparedTo: fingerprint.frames[0]) }
     #expect(scores.prefix(2).allSatisfy { $0 == 99 })
     #expect(scores.suffix(3).allSatisfy { $0 < 20 })
+}
+
+@Test func motionRecoveryRequiresEveryGridAndPreservesCandidateRecall() throws {
+    // Simulate cached fingerprints with controlled DCT bit flips and color deltas.
+    func frame(bits: Int = 0, mean: Int = 0, peak: Int = 0, aspect: Double = 1) throws -> PhotoFingerprint {
+        var grid = [Int](repeating: mean, count: 192)
+        grid[0] = peak
+        let json: [String: Any] = [
+            "hash": (1 << bits) - 1, "colors": grid, "aspect": aspect,
+            "quality": ["pixels": 100, "formatPreference": 0, "bitDepth": 8]
+        ]
+        return try JSONDecoder().decode(PhotoFingerprint.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+    let base = try frame()
+    let original = MediaFingerprint(frames: Array(repeating: base, count: 5), duration: 1)
+    let noisy = try frame(bits: 8, mean: 1)
+    let variant = MediaFingerprint(frames: [noisy, base, base, base, base], duration: 1)
+    #expect(base.score(comparedTo: noisy) < 90)
+    #expect(original.score(comparedTo: variant) == 90)
+    #expect(variant.score(comparedTo: original) == 90)
+    for last in try [frame(peak: 17), frame(mean: 4), frame(aspect: 1.05)] {
+        let altered = MediaFingerprint(frames: [noisy, base, base, base, last], duration: 1)
+        #expect(original.score(comparedTo: altered) == base.score(comparedTo: noisy))
+    }
+    for bits in 0...42 {
+        let first = try frame(bits: bits)
+        let other = MediaFingerprint(frames: [first, base, base, base, base], duration: 1)
+        let score = original.score(comparedTo: other)
+        let raw = base.score(comparedTo: first)
+        if raw < 76 || raw > 90 { #expect(score == raw) }
+        for threshold in 10...99 where score >= threshold {
+            #expect(MediaFingerprint.motionRadius(at: threshold) >= bits)
+        }
+    }
 }

@@ -267,3 +267,33 @@ private func waitForIdle(_ model: SweepModel) async throws {
         #expect(model.similarityThreshold == preset.rawValue)
     }
 }
+
+@MainActor
+@Test func automaticMotionMarksCanBeUndoneBeforeMoving() async throws {
+    let fixture = try ScanFixture()
+    defer { fixture.cleanUp() }
+    let media = try fixture.directory("media")
+    for ext in ["webp", "mp4"] {
+        let source = try #require(Bundle.module.url(forResource: "Grays", withExtension: ext))
+        try FileManager.default.copyItem(at: source, to: media.appending(path: "clip." + ext))
+    }
+    let model = SweepModel(defaults: try #require(UserDefaults(suiteName: UUID().uuidString)),
+                           cacheDirectory: try fixture.directory("cache"))
+    model.addSources([media])
+    model.startScan()
+    try await waitForIdle(model)
+    let group = try #require(model.report?.groups.first)
+    guard case .motion = group.match else { Issue.record("Expected motion group"); return }
+    model.markAutomatically()
+    #expect(model.review.marked.count == 1)
+    #expect(model.review.isKeeper(group.files[0].id))
+    #expect(model.canUndoAutomaticMarks)
+    model.undoAutomaticMarks()
+    #expect(model.review.marked.isEmpty)
+    model.markAutomatically()
+    model.setSimilarityThreshold(100)
+    try await waitForIdle(model)
+    #expect(model.review.marked.isEmpty)
+    #expect(model.report?.groups.isEmpty == true)
+    #expect(group.files.allSatisfy { FileManager.default.fileExists(atPath: $0.url.path) })
+}

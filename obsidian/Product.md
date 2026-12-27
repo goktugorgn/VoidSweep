@@ -25,7 +25,7 @@ Hareketli GIF, WebP ve videolarda süre ve beş örnek kare değerlendirilir. Te
 Önizleme seçimi ve kaldırma işareti ayrı durumlardır. `Shift` aralık, `⌘` ayrı satırları seçer. **Seçileni İşaretle** seçili dosyaları taşıma adayı yapar ve her grupta en az bir kopyayı işaretsiz bırakır.
 
 - **Otomatik İşaretle** benzer fotoğraf grubunda piksel sayısını önceliklendirir. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme zamanı değerlendirilir. Kalite sırası dosyanın ölçülebilen teknik özelliklerine dayanır.
-- Benzer hareketli medya gruplarında otomatik işlem elle konmuş işaretleri değiştirmez. Önizlemeyi ve sesi kontrol ettikten sonra işaretlemeyi elle yap.
+- Benzer hareketli medya gruplarında da aynı kalite sırasıyla bir kopya korunur ve diğerleri işaretlenir. Bu işlem önceki el seçimlerini değiştirebilir. Ses, kare hızı ve sıkıştırma kalitesi sıralamaya katılmaz. Taşımadan önce sonucu kontrol et.
 - Birebir grupta en son değiştirilen dosya korunur. Tam eşitlikte sonuç sırasındaki ilk dosya kalır.
 - **Bu Kopyayı Koru** aynı gruptaki diğer dosyaları işaretler. **İşareti Kaldır** seçili işaretleri temizler. **İşaretlemeyi Geri Al** son otomatik işlemin önceki işaretlerini geri getirir.
 - Eşiği değiştirmek, kaynak listesini değiştirmek veya yeniden taramak mevcut işaretleri temizler. Satır seçimi ve işaretler oturum kapanınca kaybolur.

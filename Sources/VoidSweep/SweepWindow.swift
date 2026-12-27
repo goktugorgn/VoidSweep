@@ -425,7 +425,7 @@ struct SweepWindow: View {
             if !report.groups.isEmpty {
                 HStack(spacing: 10) {
                     Button("Otomatik İşaretle", systemImage: "wand.and.stars", action: model.markAutomatically)
-                        .help("Benzer fotoğraflarda kaliteyi, birebir gruplarda tarihi önceliklendirir. Benzer hareketli medya gruplarını atlar.")
+                        .help("Benzer gruplarda çözünürlüğü, birebir kopyalarda tarihi önceliklendirir. Her grupta bir kopyayı koruyup diğerlerini işaretler.")
                         .disabled(model.isBusy)
                     if model.canUndoAutomaticMarks {
                         Button("İşaretlemeyi Geri Al", action: model.undoAutomaticMarks)

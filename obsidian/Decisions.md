@@ -2,6 +2,12 @@
 
 [Dashboard](Dashboard.md) · Güncel davranış için [Ürün](Product.md) ve [Mimari](Architecture.md)
 
+## Hareketli medya puanı ve otomatik işaretleme
+
+Kullanıcının güncel tercihiyle **Otomatik İşaretle** tüm gruplara uygulanır. Benzer gruplarda referans seçimindeki kalite sırası kullanılır. Tek kopya korunur. Ses ve diğer sahneler karşılaştırılmadığı için uyarı, işaretlemeyi geri alma ve ayrı işlem onayı korunur.
+
+Sıkıştırma kaynaklı iz farkları için beş karenin tümünde renk ve oran yakınlığı aranır. Ham puanı çok düşük veya tek bir örnekte bile bu sınırları aşan adaylara ek puan verilmez. %91 ve üzeri aynı kalır. Karşılaştırma taramada kaydedilen aynı verileri kullandığından mevcut indeks kayıtları geçerlidir.
+
 ## Hazır benzerlik eşikleri
 
 [Ölçümde](Validation.md) %88, piksel ve yapı ölçütlerine göre yakın olan tüm çiftleri getiren en yüksek eşikti. %86, kalibrasyonda değiştirilmiş karşı örnekleri kabul etmeden sıkıştırılmış örneklerin en az %95’ini yakalayan en yüksek eşikti. Daha düşük eşiklerde belirsiz çift sayısı arttı. Varsayılan %90 kaldı. Hareketli örnek sayısı ve insan etiketleri türe özgü bir karar için yetersiz. Kullanıcı tek bir ortak eşik seçer.
@@ -30,7 +36,7 @@ Kullanıcı geniş donanım desteği, yarım kalan analizleri yeniden kullanma, 
 
 Dosya sistemi her taramada değişmiş olabilir. Bu yüzden klasörler tekrar listelenir ve yalnızca kimliği doğrulanan dosyanın tamamlanmış hesabı SQLite üzerinden kullanılır. Kullanıcı son kaynakları geri yükleyip taramayı başlatır. Seçimler, işaretler ve geri alma günlüğü analiz indeksinden bağımsızdır.
 
-Aynı konumlardaki beş karenin benzerliği tüm videonun ve sesin eşit olduğunu göstermez. Benzer hareketli medya grupları elle incelenir. %100 eşiği yalnız boyut ve SHA-256 eşleşmesine ayrılmıştır.
+Aynı konumlardaki beş karenin benzerliği tüm videonun ve sesin eşit olduğunu göstermez. Bu aşamadaki elle işaretleme kararı yukarıdaki otomatik işaretleme kararıyla güncellendi. %100 eşiği yalnız boyut ve SHA-256 eşleşmesine ayrılmıştır.
 
 ## SMB üzerinde fotoğraf okuma · 2026-12-16
 

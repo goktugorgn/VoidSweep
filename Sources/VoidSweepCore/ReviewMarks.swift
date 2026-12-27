@@ -32,8 +32,6 @@ public struct ReviewMarks: Sendable {
 
     public mutating func markAutomatically() {
         for (index, group) in groups.enumerated() {
-            // Sampled video frames cannot establish equality of audio or intervening scenes.
-            if case .motion = group.match { continue }
             guard let first = group.files.first else { continue }
             let best = group.files.dropFirst().reduce(first) { best, candidate in
                 DuplicateGroup.prefer(candidate, over: best) ? candidate : best

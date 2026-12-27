@@ -31,7 +31,7 @@ Bir fotoğrafın orijinali Mac’te, mesajlaşma için küçültülmüş sürüm
 | --- | --- | --- |
 | **Birebir kopya** | Fotoğraf ve videoda dosya boyutu ve SHA-256 özeti. Dosyaların adları farklı olabilir. | Değiştirilme tarihi en yeni olan kopyayı. |
 | **Benzer fotoğraf** | Sabit WebP dahil fotoğrafların yapısı ve renkleri. Aynı karenin farklı çözünürlük ve biçimdeki sürümleri de eşleşebilir. | Önce piksel sayısı en yüksek kopyayı. Eşitlikte tanınan RAW veya kayıpsız biçim, bit derinliği ve değiştirilme tarihi değerlendirilir. |
-| **Benzer hareketli medya** | Süre ve beş örnek kare. Hareketli WebP, GIF ve MP4 birbiriyle eşleşebilir. Ses ve diğer kareler farklı olabilir. | Bu grupları elle incelemeye bırakır. |
+| **Benzer hareketli medya** | Süre ve beş örnek kare. Hareketli WebP, GIF ve MP4 birbiriyle eşleşebilir. Ses ve diğer kareler farklı olabilir. | En çok pikseli olan kopyayı önceliklendirir ve diğerlerini işaretler. |
 
 **Medya Benzerliği** kaydırıcısı `%10–%100` aralığında çalışır ve `%90` ile açılır. **Hazır eşikler** menüsünden tüm medya için %88 veya %86 seçerek daha fazla adayı inceleyebilirsin. [Ölçüm ve sınırlar](obsidian/Validation.md) bölümünde farkları görebilirsin. Sürüklerken yüzdeyi görebilirsin. Yeni eşik kaydırıcıyı bıraktığında uygulanır. `%100` yalnızca birebir grupları gösterir. Eşiği düşürdükçe birbirine daha az benzeyen fotoğraflar da sonuçlara girebilir. İlk görsel karşılaştırmadan sonra eşik değişince gruplar bellekteki izlerden yeniden kurulur ve önceki işaretler temizlenir.
 
@@ -43,7 +43,7 @@ Her taramada klasörler tekrar listelenir. NFS dahil tüm kaynaklarda Synology�
 
 1. **Klasör Ekle** ile bir veya birden çok kaynak seç, ardından **Tara**. Ayrı klasörlerdeki kopyalar aynı grupta buluşabilir.
 2. Bir satırı seçerek teknik bilgileri aç. Gömülü veriler varsa fotoğrafta çekim tarihi ve kamera, videoda süre, kare hızı ve kodek de görünür. <kbd>Space</kbd> Quick Look’u açar. <kbd>Shift</kbd> aralık seçer, <kbd>⌘</kbd> tek tek satır ekler.
-3. **Otomatik İşaretle** birebir ve benzer fotoğraf gruplarında birer kopya bırakır. Benzer hareketli medya gruplarını Quick Look ile inceleyip elle işaretle. Bir grubun kararını **Bu Kopyayı Koru** ile değiştirebilirsin. Dosya taşıma ancak **İşaretlileri Taşı** penceresinde **Taşı** dediğinde başlar.
+3. **Otomatik İşaretle** her grupta bir kopyayı korur ve diğerlerini işaretler. Hareketli içeriklerde taşıma öncesinde sesi ve ara sahneleri Quick Look ile kontrol et. Bir grubun kararını **Bu Kopyayı Koru** ile değiştirebilirsin. Dosya taşıma ancak **İşaretlileri Taşı** penceresinde **Taşı** dediğinde başlar.
 4. **Kalıcı Olarak Sil…** ile yalnızca işaretli dosyaları doğrudan silebilirsin. Onaydan sonra Mac ve NAS çöp kutuları atlanır. **Bu işlem geri alınamaz.** Benzer gruplarda farklı kareler ve sesler bulunabileceğinden silmeden önce korunacak dosyaları kontrol et.
 
 ## NAS ve geri alma

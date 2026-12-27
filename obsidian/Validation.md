@@ -2,6 +2,29 @@
 
 [Dashboard](Dashboard.md) · [Tekrar etme adımları](Development.md)
 
+## Hareketli medya ve otomatik işaretleme · 0.4.0 build 6
+
+`39624c4` tabanındaki yerel değişiklikler macOS 27.3.1 arm64 ve Swift 6.4.4 ile sınandı. Önceki commit’in [macOS testleri](https://github.com/goktugorgn/VoidSweep/actions/runs/52120730801) ve [CodeQL denetimleri](https://github.com/goktugorgn/VoidSweep/actions/runs/52120731609) geçmişti. Yeni sürümün temiz yerel derlemesinde 61 test geçti. Çekirdek satır kapsamı %95,0 ve model kapsamı %87,8. SwiftUI elle denenmedi. Release paketinin imzası, Info.plist, simge, lisans ve çalıştırılabilir dosyası doğrulandı.
+
+### Salt okunur SMB kontrolü
+
+Aynı 1.000 dosyanın yol ve boyut özeti doğrulandı. Ölçüm sürecinin bağlı birimlere yazması engellendi. 993 benzersiz kaynağın 30’u hareketli GIF, 7’si animasyonlu WebP, 150’si MP4 idi. Okuma hatası yoktu. %100’de 7, %90’da 16 grubun üyelik ve skor özetleri önceki ölçümle aynıydı. %45–99 arasındaki 55 eşikte gerçek çiftlerin gruplara katılımı değişmedi. %86, %88 ve %90’da gerçek hareketli medya grubu çıkmadı. İnsan etiketli gerçek kopyalarla doğrulama açık.
+
+Otomatik işaretleme yalnızca bellekte denendi. 55 eşikte her grubun ilk sıradaki kopyası korundu. %90’da 16 kopya korundu, 16 işaretlendi. %88’de 19 korundu, 19 işaretlendi. %86’da 20 korundu, 21 işaretlendi. Taşıma ve silme yapılmadı. Yerel sentetik testte 240 × 160 MP4 kopyalarından biri korundu, diğer MP4 ve 120 × 80 GIF işaretlendi. WebP ve MP4 grubunda geri alma ve eşik değişimi sınandı.
+
+### Kontrollü hareketli örnekler
+
+Aşağıdaki kalibrasyonun aynı kaynak ayrımı ve kare dönüşümleri kullanıldı. Kontrol kümesindeki 62 hareketli kaynağın ikişer sıkıştırılmış sürümünde kaçırılan çiftler aşağıda. Her hücre eski ve yeni sonuçları gösterir.
+
+| Tür | Pozitif | %90 | %88 | %86 |
+|---|---:|---:|---:|---:|
+| GIF | 20 | 7 → 4 | 4 → 2 | 4 → 2 |
+| Animasyonlu WebP | 4 | 3 → 2 | 3 → 2 | 2 → 1 |
+| MP4 | 100 | 38 → 30 | 24 → 18 | 14 → 10 |
+| Toplam | 124 | 48 → 36 | 31 → 22 | 20 → 13 |
+
+Üç eşikte de 62 hareketli karşı örnekte yanlış eşleşme 0 kaldı. [55 eşiğin önceki ve yeni sayıları](MotionCalibration.csv) kalibrasyon ve kontrol kümelerini ayrı gösterir. Tek negatif dönüşüm türü, az sayıda animasyonlu WebP ve önceden kullanılan kontrol kümesi genellemeyi sınırlar. Karelerin JPEG sıkıştırması tam video kodlama testi değildir. Sabit görsellerin kontrol puanları değişmedi.
+
 ## Benzerlik kalibrasyonu · 0.4.0 build 6
 
 `4648b38` tabanında macOS 27.3.1 arm64 ve Swift 6.4.4 ile geçici ölçüm aracı çalıştırıldı. SMB üzerinde yazma engellendi. Önceki yol ve boyut özeti aynıydı. 5.738.538.905 baytlık örneklemde 787 fotoğraf, 26 sabit WebP, 7 animasyonlu WebP, 30 hareketli GIF ve 150 MP4 vardı. Okuma sorunu çıkmadı. %100’de 7 ve %90’da 16 grubun üyelik ve puan özetleri önceki ölçümle eşleşti.

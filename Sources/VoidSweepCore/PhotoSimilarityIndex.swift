@@ -84,7 +84,35 @@ public struct PhotoSimilarityIndex: Sendable {
             return pathOrder($0.best.url, $1.best.url)
         }
 
-        var anchors = HammingIndex(radius: PhotoFingerprint.maximumHashDistance(at: threshold))
+        let stills = try cluster(available.filter { !$0.fingerprint.isMotion }, threshold: threshold,
+                                 radius: PhotoFingerprint.maximumHashDistance(at: threshold))
+        let motion = try cluster(available.filter { $0.fingerprint.isMotion }, threshold: threshold,
+                                 radius: MediaFingerprint.motionRadius(at: threshold))
+        var includedInSimilar: Set<String> = []
+        var similar: [DuplicateGroup] = []
+        for cluster in stills + motion where !cluster.members.isEmpty {
+            try Task.checkCancellation()
+            let versions = [cluster.anchor] + cluster.members
+            includedInSimilar.formUnion(versions.map(\.id))
+            let files = versions.flatMap { version in
+                [version.best] + version.files.filter { $0.id != version.best.id }
+            }
+            similar.append(DuplicateGroup(
+                id: "similar:" + cluster.anchor.id, files: files,
+                match: cluster.anchor.fingerprint.isMotion
+                    ? .motion(minimumScore: cluster.minimumScore)
+                    : .similar(minimumScore: cluster.minimumScore)
+            ))
+        }
+        let exactOnly = exact.groups.filter { !includedInSimilar.contains($0.id) }
+        var result = exact.replacingGroups(similar + exactOnly, addingIssues: issues, issueCount: issueCount)
+        result.reusedVisuals = reusedVisuals
+        result.cacheUnavailable = result.cacheUnavailable || cacheUnavailable
+        return result
+    }
+
+    private func cluster(_ available: [AvailableVariant], threshold: Int, radius: Int) throws -> [Cluster] {
+        var anchors = HammingIndex(radius: radius)
         var clusters: [Cluster] = []
         for version in available {
             try Task.checkCancellation()
@@ -106,28 +134,7 @@ public struct PhotoSimilarityIndex: Sendable {
                 clusters.append(Cluster(anchor: version))
             }
         }
-
-        var includedInSimilar: Set<String> = []
-        var similar: [DuplicateGroup] = []
-        for cluster in clusters where !cluster.members.isEmpty {
-            try Task.checkCancellation()
-            let versions = [cluster.anchor] + cluster.members
-            includedInSimilar.formUnion(versions.map(\.id))
-            let files = versions.flatMap { version in
-                [version.best] + version.files.filter { $0.id != version.best.id }
-            }
-            similar.append(DuplicateGroup(
-                id: "similar:" + cluster.anchor.id, files: files,
-                match: cluster.anchor.fingerprint.isMotion
-                    ? .motion(minimumScore: cluster.minimumScore)
-                    : .similar(minimumScore: cluster.minimumScore)
-            ))
-        }
-        let exactOnly = exact.groups.filter { !includedInSimilar.contains($0.id) }
-        var result = exact.replacingGroups(similar + exactOnly, addingIssues: issues, issueCount: issueCount)
-        result.reusedVisuals = reusedVisuals
-        result.cacheUnavailable = result.cacheUnavailable || cacheUnavailable
-        return result
+        return clusters
     }
 
     private mutating func record(_ issue: ScanIssue) {

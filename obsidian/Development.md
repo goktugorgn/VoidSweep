@@ -104,7 +104,7 @@ Bu Mac’te `--no-parallel` test çalıştırıcısının takılmasını önledi
 
 - `Tests/VoidSweepCoreTests/Fixtures/Grays.mp4` bir saniyelik, 240 × 160 boyutlu sentetik H.264 test videosudur. Beş gri seviye 200’er ms sürer. `MotionTests.swift` aynı akışı 120 × 80 GIF olarak üretir. Yönetilen ortamda H.264 çözme engellenirse testleri macOS medya çözücülerine erişebilen bir ortamda çalıştır.
 - Aynı kaynakları iki kez tara ve ikinci sonuçta kullanılan özet ve iz sayılarını kontrol et. **Klasörleri Geri Getir** önceki yolları ve eşiği getirir. **Tara** öncesi erişim başlamamalı. **Klasörleri Unut** tercih kaydını kaldırmalı.
-- İki eşit MP4 ve görsel olarak eşleşen hareketli GIF ile %100 ve %90 gruplarını karşılaştır. **Otomatik İşaretle** benzer hareketli medya grubunda elle verilmiş kararları korumalı.
+- İki eşit MP4 ve görsel olarak eşleşen hareketli GIF ile %100 ve %90 gruplarını karşılaştır. **Otomatik İşaretle** benzer hareketli medya grubunda yüksek çözünürlüklü bir MP4 kopyasını koruyup diğer MP4 ve GIF’i işaretlemeli. Geri alındığında önceki işaretler dönmeli.
 - `Grays.webp` 120 × 80 boyutlu, 200’er ms süren beş kayıpsız gri kareden oluşur. `Still.webp` yalnızca ilk gri tonu içerir. İki örnek de sentetiktir ve test paketine dahildir.
 - İzin veya örneklemenin anlamı değiştiğinde yalnız etkilenen biçimlerin indeks anahtarını değiştir. `PhotoSimilarityIndex.swift` WebP için `visual-webp-v2`, diğer biçimler için `visual-v1` kullanır.
 

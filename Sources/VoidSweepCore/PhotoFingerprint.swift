@@ -69,6 +69,19 @@ struct PhotoFingerprint: Sendable, Codable {
         return min(99, max(0, Int((100 * (1 - structureLoss - colorLoss)).rounded(.down))))
     }
 
+    // Check local differences as well as the mean so a changed region cannot hide
+    // behind an otherwise identical background.
+    func hasCloseColorGrid(to other: Self) -> Bool {
+        guard abs(log(aspect / other.aspect)) <= 0.03 else { return false }
+        var total = 0
+        for i in colors.indices {
+            let delta = abs(Int(colors[i]) - Int(other.colors[i]))
+            guard delta <= 16 else { return false }
+            total += delta
+        }
+        return total <= colors.count * 3
+    }
+
     static func maximumHashDistance(at threshold: Int) -> Int {
         min(63, (100 - threshold) * 63 / 135)
     }
